@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.aigw.app.ui.theme.DeepInk
 import dev.aigw.app.ui.theme.LocalAppColors
+import dev.aigw.app.ui.theme.LocalUiStyle
+import dev.aigw.app.ui.theme.UiStyle
 import dev.aigw.core.usage.UsageStats
 import dev.aigw.core.util.startOfDay
 import java.text.SimpleDateFormat
@@ -578,12 +580,19 @@ internal fun HomeMetricsWidget(state: AppUiState, modifier: Modifier = Modifier)
 
 @Composable
 private fun Tile(modifier: Modifier, label: String, content: @Composable ColumnScope.() -> Unit) {
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
     Column(
         modifier = modifier
             .height(112.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
+            .then(
+                if (miuix) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
+                },
+            )
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

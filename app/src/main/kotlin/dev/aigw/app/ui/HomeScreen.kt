@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.aigw.app.ui.theme.LocalAppColors
+import dev.aigw.app.ui.theme.LocalUiStyle
+import dev.aigw.app.ui.theme.UiStyle
 import dev.aigw.app.ui.theme.WarningAmber
 import dev.aigw.core.provider.RoutedModel
 import dev.aigw.core.usage.CallRecord
@@ -261,10 +263,12 @@ private fun GatewayStatusCard(
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.medium)
                     .then(
-                        if (state.running) {
-                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
-                        } else {
-                            Modifier.background(MaterialTheme.colorScheme.onSurface)
+                        when {
+                            state.running ->
+                                Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+                            LocalUiStyle.current == UiStyle.Miuix ->
+                                Modifier.background(MaterialTheme.colorScheme.primary)
+                            else -> Modifier.background(MaterialTheme.colorScheme.onSurface)
                         },
                     )
                     .clickable { if (state.running) onStop() else onStart() }
@@ -274,7 +278,11 @@ private fun GatewayStatusCard(
                     text = if (state.running) "停止服务" else "启动服务",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (state.running) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface,
+                    color = when {
+                        state.running -> MaterialTheme.colorScheme.onSurface
+                        LocalUiStyle.current == UiStyle.Miuix -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.surface
+                    },
                 )
             }
         }
@@ -316,14 +324,24 @@ private fun AddressRow(label: String, value: String, onCopy: () -> Unit) {
         Box(
             modifier = Modifier
                 .clip(MaterialTheme.shapes.extraSmall)
-                .background(MaterialTheme.colorScheme.onSurface)
+                .background(
+                    if (LocalUiStyle.current == UiStyle.Miuix) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
                 .clickable(onClick = onCopy)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Text(
                 "复制",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.surface,
+                color = if (LocalUiStyle.current == UiStyle.Miuix) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
             )
         }
     }
@@ -379,12 +397,15 @@ private fun ActionButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
+    // HyperOS 的主按钮是蓝色填充；黑金那套用黑底反白
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
+    val fill = if (miuix) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
             .clip(shape)
             .then(
                 if (primary) {
-                    Modifier.background(MaterialTheme.colorScheme.onSurface)
+                    Modifier.background(fill)
                 } else {
                     Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
                 },
@@ -397,7 +418,11 @@ private fun ActionButton(
             text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = if (primary) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
+            color = when {
+                primary && miuix -> MaterialTheme.colorScheme.onPrimary
+                primary -> MaterialTheme.colorScheme.surface
+                else -> MaterialTheme.colorScheme.onSurface
+            },
             maxLines = 1,
         )
     }

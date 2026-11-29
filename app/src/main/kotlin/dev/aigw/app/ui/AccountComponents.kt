@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -145,7 +144,7 @@ fun AccountEnableSwitch(
     actions: ProviderUiActions,
     modifier: Modifier = Modifier,
 ) {
-    Switch(
+    AppSwitch(
         checked = account.enabled,
         onCheckedChange = { actions.onToggleAccount(providerId, account.uid, it) },
         modifier = modifier,
