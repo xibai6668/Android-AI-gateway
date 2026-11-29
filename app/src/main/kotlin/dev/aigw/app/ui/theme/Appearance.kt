@@ -9,6 +9,14 @@ import java.util.Locale
 enum class ThemeMode { Light, Dark, System }
 
 /**
+ * 界面风格。
+ *
+ * [Default] 是本仓自建的黑金编辑排版；[Miuix] 换成小米 HyperOS（Miuix 组件库）的观感。
+ * 两套风格共用同一批页面与公共组件，差异集中在主题令牌与 [dev.aigw.app.ui.Components] 里的分流上。
+ */
+enum class UiStyle { Default, Miuix }
+
+/**
  * 用户可自定义的外观色。
  *
  * 只包含金色渐变的两端：其余语义色（绿/红/灰等）不随用户改变，
@@ -41,8 +49,17 @@ data class AppColors(
 /** 默认黑金配色。 */
 val defaultAppColors = AppColors(GoldAccent, GoldText)
 
+/** HyperOS 蓝：Miuix 风格的强调色（与组件库默认 primary 同值）。 */
+val MiuixBlue = Color(0xFF3482FF)
+
+/** Miuix 风格的强调色。用户自定义的金色渐变在这套风格下不生效，避免与 HyperOS 观感冲突。 */
+val miuixAppColors = AppColors(MiuixBlue, MiuixBlue)
+
 /** 当前生效的外观色；由 [AiGatewayTheme] 提供，UI 里用 `LocalAppColors.current` 读取。 */
 val LocalAppColors = staticCompositionLocalOf { defaultAppColors }
+
+/** 当前界面风格；由 [AiGatewayTheme] 提供，公共组件用它决定渲染成哪套样式。 */
+val LocalUiStyle = staticCompositionLocalOf { UiStyle.Default }
 
 /**
  * 解析 `#RRGGBB` 或 `RRGGBB`（大小写不敏感）为不透明颜色；非法输入返回 null。

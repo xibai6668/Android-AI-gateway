@@ -99,6 +99,7 @@ private val AppShapes = Shapes(
  * @param appColors 金色渐变两端；通过 [LocalAppColors] 下发给 UI。
  * @param backgroundOverride 只替换页面底色，卡片/表面色不受影响。
  * @param dynamicColor 动态取色（Android 12+）；开启时优先级最高，配色方案不再生效。
+ * @param uiStyle 界面风格：默认黑金，或 Miuix（HyperOS）。后者忽略金色与底色覆盖。
  */
 @Composable
 fun AiGatewayTheme(
@@ -106,6 +107,7 @@ fun AiGatewayTheme(
     themeMode: ThemeMode = ThemeMode.System,
     appColors: AppColors = defaultAppColors,
     backgroundOverride: Color? = null,
+    uiStyle: UiStyle = UiStyle.Default,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -113,6 +115,10 @@ fun AiGatewayTheme(
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
+    }
+    if (uiStyle == UiStyle.Miuix) {
+        MiuixThemeContent(dark, content)
+        return
     }
     // 必须 remember：dynamicXxxColorScheme() 每次调用都会重新读取系统资源，
     // 而主题在每次重组时都会被求值——不缓存就是持续的重复分配。
@@ -125,7 +131,24 @@ fun AiGatewayTheme(
         }
         if (backgroundOverride != null) base.copy(background = backgroundOverride) else base
     }
-    CompositionLocalProvider(LocalAppColors provides appColors) {
+    CompositionLocalProvider(
+        LocalAppColors provides appColors,
+        LocalUiStyle provides UiStyle.Default,
+    ) {
         MaterialTheme(colorScheme = scheme, shapes = AppShapes, content = content)
+    }
+}
+
+/** Miuix 风格：同时提供 Miuix 令牌与对应的 Material3 映射，页面代码不用区分风格。 */
+@Composable
+private fun MiuixThemeContent(dark: Boolean, content: @Composable () -> Unit) {
+    val tokens = remember(dark) { miuixTokens(dark) }
+    CompositionLocalProvider(
+        LocalAppColors provides miuixAppColors,
+        LocalUiStyle provides UiStyle.Miuix,
+    ) {
+        top.yukonga.miuix.kmp.theme.MiuixTheme(colors = tokens.miuix) {
+            MaterialTheme(colorScheme = tokens.material, shapes = tokens.shapes, content = content)
+        }
     }
 }

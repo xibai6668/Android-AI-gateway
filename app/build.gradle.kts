@@ -34,8 +34,8 @@ android {
         applicationId = "dev.aigw.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 234
-        versionName = "2.38.4"
+        versionCode = 235
+        versionName = "2.38.5"
     }
 
     buildFeatures {
@@ -132,6 +132,17 @@ dependencies {
     // 2.x 把模糊能力拆到独立 artifact，haze 只保留 HazeState 等基础设施。
     implementation("dev.chrisbanes.haze:haze:2.1.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+
+    // 界面风格「Miuix」：小米 HyperOS 设计语言的官方 Compose 组件库（Apache-2.0）。
+    // 只引核心 ui 模块，图标沿用 material-icons-extended，避免再进一套图标资源。
+    //
+    // 排除 material3-window-size-class：miuix-ui 只在清单里声明它，字节码零引用，
+    // 而它会经 1.12.0-alpha03 → androidx 1.5.0-alpha22 把 material3 从 BOM 的 1.4.0
+    // 顶到 alpha 版，等于为了一个没用到的类把全应用 Material3 换成预览版。
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.4") {
+        exclude(group = "org.jetbrains.compose.material3", module = "material3-window-size-class")
+        exclude(group = "androidx.compose.material3", module = "material3-window-size-class")
+    }
 
     // 原本给 debug 变体用的 Compose 预览工具（ui-tooling）随 debug 变体一起移除：
     // 打进 release 包会增体积，也会把调试入口带进线上包。

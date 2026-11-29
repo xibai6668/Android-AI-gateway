@@ -20,6 +20,7 @@ import dev.aigw.app.data.KeepAliveStatus
 import dev.aigw.app.gatewayEngine
 import dev.aigw.app.updateApkDir
 import dev.aigw.app.ui.theme.ThemeMode
+import dev.aigw.app.ui.theme.UiStyle
 import dev.aigw.app.ui.theme.defaultAppColors
 import dev.aigw.app.ui.theme.formatHex
 import dev.aigw.app.ui.theme.parseHexColor
@@ -131,13 +132,14 @@ class AppearanceStore(private val store: KeyValueStore) {
         store.write(KEY_GOLD_END, hex)
     }
 
-    /** 清空全部自定义外观，恢复默认。 */
+    /** 清空全部自定义外观，恢复默认（含界面风格）。 */
     fun reset() {
         store.delete(KEY_MODE)
         store.delete(KEY_BG)
         store.delete(KEY_GOLD_START)
         store.delete(KEY_GOLD_END)
         store.delete(KEY_FLOATING_NAV)
+        store.delete(KEY_UI_STYLE)
     }
 
     /**
@@ -152,6 +154,16 @@ class AppearanceStore(private val store: KeyValueStore) {
         store.write(KEY_FLOATING_NAV, if (enabled) "1" else "0")
     }
 
+    /** 界面风格；未写过或值非法时回落默认黑金。 */
+    fun uiStyle(): UiStyle = when (store.read(KEY_UI_STYLE)) {
+        "miuix" -> UiStyle.Miuix
+        else -> UiStyle.Default
+    }
+
+    fun setUiStyle(style: UiStyle) {
+        store.write(KEY_UI_STYLE, if (style == UiStyle.Miuix) "miuix" else "default")
+    }
+
     companion object {
         const val DEFAULT_GOLD_START = "#D4A843"
         const val DEFAULT_GOLD_END = "#B88A20"
@@ -162,6 +174,7 @@ class AppearanceStore(private val store: KeyValueStore) {
         private const val KEY_GOLD_START = "settings/appearance.goldStartHex"
         private const val KEY_GOLD_END = "settings/appearance.goldEndHex"
         private const val KEY_FLOATING_NAV = "settings/appearance.floatingNavBar"
+        private const val KEY_UI_STYLE = "settings/appearance.uiStyle"
     }
 }
 
@@ -369,6 +382,8 @@ data class AppUiState(
     val homeHidden: Set<HomeWidget> = emptySet(),
     /** 底部导航是否悬浮（主题设置里的开关，默认关闭）。 */
     val floatingNavBar: Boolean = false,
+    /** 界面风格：默认黑金或 Miuix（HyperOS）。 */
+    val uiStyle: UiStyle = UiStyle.Default,
 ) {
     /** 某个供应商的账号。 */
     fun accountsOf(providerId: String): List<AccountStatus> = accounts.filter { it.providerId == providerId }
@@ -432,6 +447,7 @@ class AppViewModel(
             homeOrder = homeLayout.order(),
             homeHidden = homeLayout.hidden(),
             floatingNavBar = appearance.floatingNavBar(),
+            uiStyle = appearance.uiStyle(),
         ),
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -1172,10 +1188,11 @@ class AppViewModel(
         }
     }
 
-    /** 恢复默认外观（明暗模式、页面底色、金色渐变、悬浮底栏）。 */
+    /** 恢复默认外观（界面风格、明暗模式、页面底色、金色渐变、悬浮底栏）。 */
     fun resetAppearance() {
         persistAppearanceJob?.cancel()
         _state.value = _state.value.copy(
+            uiStyle = UiStyle.Default,
             themeMode = ThemeMode.System,
             backgroundOverride = null,
             goldStart = defaultAppColors.goldStart,
@@ -1192,6 +1209,12 @@ class AppViewModel(
     fun setFloatingNavBar(enabled: Boolean) {
         _state.value = _state.value.copy(floatingNavBar = enabled)
         viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setFloatingNavBar(enabled) } }
+    }
+
+    /** 切换界面风格（立即生效并落盘）。 */
+    fun setUiStyle(style: UiStyle) {
+        _state.value = _state.value.copy(uiStyle = style)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setUiStyle(style) } }
     }
 
     /**

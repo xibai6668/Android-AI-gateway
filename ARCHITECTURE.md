@@ -136,6 +136,17 @@
 | `ui/ResilienceScreen.kt` | 并发与容错设置页：并发闸门参数、重试退避、熔断器（每个对话框一个参数组） |
 | `ui/LogsScreen.kt` | 记录页：调用记录（详情可展开全文、大文本折叠）+ 请求日志（级别过滤/清空/容量设置在标签旁） |
 | `ui/Motion.kt` | 全局动效参数与Modifier |
+| `ui/theme/Theme.kt` | 主题入口 `AiGatewayTheme`：明暗模式、动态取色、界面风格分流 |
+| `ui/theme/Appearance.kt` | 外观令牌：`ThemeMode`、`UiStyle`、`AppColors`、`LocalAppColors`、`LocalUiStyle` |
+| `ui/theme/MiuixStyle.kt` | Miuix（HyperOS）风格：把 miuix 组件库配色/形状映射成 Material3 令牌 |
+
+**界面风格（`UiStyle`）**：主题设置页可切「默认」（自建黑金编辑排版）与「Miuix」（小米 HyperOS）。
+两套风格共用全部页面与公共组件，差异只在主题令牌与 `ui/Components.kt` 里的分流：
+`AiGatewayTheme` 在 Miuix 下额外包一层 `top.yukonga.miuix.kmp.theme.MiuixTheme`，并把 HyperOS 配色同时映射成
+Material3 `ColorScheme`（页面取浅灰 `surface`、卡片取白色 `surfaceContainer`），因此四百多处现有 `colorScheme.xxx`
+不用改就跟着换色。Miuix 下强调色固定 HyperOS 蓝（忽略自定义金色与动态取色），
+`PageScaffold` 页头去掉金色下划线、`SectionCard` 换成无描边分组卡、`AppSwitch` 换成胶囊开关、
+底栏换成 miuix `NavigationBar`，悬浮玻璃栏只属于默认风格。新增页面只需用公共组件，两套风格自动都成立。
 
 #### 模型目录流式加载（UI 交接要点）
 
@@ -172,6 +183,7 @@ clientkey/usage|window|cycle/...   # 密钥用量台账与限额窗口
 settings/provider/<id>.json        # 供应商设置（含 region 等 option）
 settings/proxy.json                # 代理配置（多套）与分流白名单
 settings/custom.json               # 自定义供应商配置
+settings/appearance.*              # 外观：明暗模式、动态取色、底色/金色 Hex、悬浮底栏、界面风格（uiStyle）
 call/...                           # 调用日志
 ```
 

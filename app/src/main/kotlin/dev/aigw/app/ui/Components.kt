@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.aigw.app.ui.theme.LocalAppColors
+import dev.aigw.app.ui.theme.LocalUiStyle
+import dev.aigw.app.ui.theme.UiStyle
 import dev.aigw.core.pool.AccountStatus
 import dev.aigw.core.provider.CreditUnit
 
@@ -89,6 +91,7 @@ fun PageHeader(
     onTitleClick: (() -> Unit)? = null,
 ) {
     val gold = LocalAppColors.current.goldStart
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -107,8 +110,9 @@ fun PageHeader(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Light,
-                    letterSpacing = 0.5.sp,
+                    // HyperOS 的大标题是粗体无字距；黑金那套则是细体+字距的编辑排版
+                    fontWeight = if (miuix) FontWeight.Bold else FontWeight.Light,
+                    letterSpacing = if (miuix) 0.sp else 0.5.sp,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     modifier = if (onTitleClick != null) {
@@ -120,7 +124,7 @@ fun PageHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = if (miuix) 0.sp else 0.6.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -132,9 +136,13 @@ fun PageHeader(
                 actions()
             }
         }
-        Box(Modifier.size(width = 64.dp, height = 3.dp).background(gold))
+        if (!miuix) {
+            Box(Modifier.size(width = 64.dp, height = 3.dp).background(gold))
+        }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    if (!miuix) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 /**
@@ -181,6 +189,8 @@ fun PageScaffold(
  * [enterIndex] 非空时卡片带错峰入场动效（第 n 张延迟 40ms·n），用于列表/表单页的首屏。
  * [pressable] 为 true 时整张卡带按压回弹（可点入口专用）：卡片可点却毫无按下反馈时，
  * 点上去像没反应，尤其在低帧率设备上。
+ *
+ * Miuix 风格下换成 HyperOS 的分组卡片：无描边、浅灰底色、更大的圆角。
  */
 @Composable
 fun SectionCard(
@@ -189,15 +199,28 @@ fun SectionCard(
     pressable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
+    val base = Modifier
+        .fillMaxWidth()
+        .then(if (enterIndex != null) Modifier.staggeredAppear(enterIndex) else Modifier)
+        .then(if (pressable) Modifier.pressScale() else Modifier)
+        .then(modifier)
+    if (miuix) {
+        // HyperOS 的分组卡：圆角矩形、浅色填充、无描边，圆角由组件库自己画（squircle）
+        top.yukonga.miuix.kmp.basic.Card(modifier = base, cornerRadius = 16.dp) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+        return
+    }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (enterIndex != null) Modifier.staggeredAppear(enterIndex) else Modifier)
-            .then(if (pressable) Modifier.pressScale() else Modifier)
+        modifier = base
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
-            .then(modifier),
+            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large),
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -301,11 +324,18 @@ private fun PagerChip(text: String, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 fun StatusChip(running: Boolean) {
     val gold = LocalAppColors.current.goldStart
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
     Row(
         modifier = Modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .then(
+                if (miuix) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -368,18 +398,34 @@ fun ChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
+    // Miuix 的分段控件是浅灰底选中态，不再用「黑底反白」那套
     val container by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface,
+        targetValue = when {
+            selected && miuix -> MaterialTheme.colorScheme.primary
+            selected -> MaterialTheme.colorScheme.onSurface
+            else -> MaterialTheme.colorScheme.surface
+        },
         animationSpec = tween(200),
         label = "choiceContainer",
     )
-    val content = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+    val content = when {
+        selected && miuix -> MaterialTheme.colorScheme.onPrimary
+        selected -> MaterialTheme.colorScheme.surface
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Box(
         modifier = Modifier
             .pressScale()
             .clip(CircleShape)
             .background(container)
-            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .then(
+                if (miuix && selected) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                },
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
@@ -387,18 +433,55 @@ fun ChoiceChip(
     }
 }
 
+/**
+ * 开关。
+ *
+ * 默认风格用 Material3 开关；Miuix 风格换成 HyperOS 的胶囊开关（带拖动手势与回弹）。
+ * 两套签名一致，所以全应用的开关都只写这一处。
+ */
+@Composable
+fun AppSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        top.yukonga.miuix.kmp.basic.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier,
+            enabled = enabled,
+        )
+    } else {
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier,
+            enabled = enabled,
+        )
+    }
+}
+
 /** 可点击复制的地址条（首页与接入设置共用）。 */
 @Composable
 fun AddressTile(value: String, onCopy: () -> Unit) {
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
     Text(
         text = value,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(if (miuix) 12.dp else 8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp))
+            .then(
+                if (miuix) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp))
+                },
+            )
             .clickable(onClick = onCopy)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     )
@@ -425,6 +508,16 @@ fun OutlineActionButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        // HyperOS 的次要按钮是浅灰填充 + 深色文字，不是描边
+        top.yukonga.miuix.kmp.basic.Button(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth(),
+        ) {
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        }
+        return
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
@@ -508,19 +601,23 @@ fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)?
 @Composable
 fun EditorialGroupHeader(index: String, title: String, meta: String? = null) {
     val gold = LocalAppColors.current.goldStart
+    val miuix = LocalUiStyle.current == UiStyle.Miuix
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(width = 4.dp, height = 15.dp).background(gold))
+        if (!miuix) {
+            Box(Modifier.size(width = 4.dp, height = 15.dp).background(gold))
+        }
         Text(
-            text = "$index / $title",
+            // HyperOS 的分组标题只有标题本身，不摆序号与英文对照
+            text = if (miuix) title else "$index / $title",
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.2.sp,
+            fontWeight = if (miuix) FontWeight.Medium else FontWeight.SemiBold,
+            letterSpacing = if (miuix) 0.sp else 1.2.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(if (miuix) Modifier.padding(start = 4.dp) else Modifier),
         )
         if (meta != null) {
             Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

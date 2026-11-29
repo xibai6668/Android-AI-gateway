@@ -215,6 +215,18 @@
 - 选版说明：2.x 需要 Kotlin 2.4 / Compose 1.12，1.6.10 是最后一个用 Kotlin 2.1.0 构建的版本，
   与本项目编译器一致；其 API 差异（`HazeStyle` 而非 `HazeMaterials`）已按实际构件确认。
 
+### 13. Miuix
+
+- 地址：https://github.com/compose-miuix-ui/miuix
+- 作者：compose-miuix-ui 及贡献者
+- 许可证：Apache-2.0
+- 使用方式：**直接依赖发行版构件**，未修改其源码
+  - 构建依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.4`（mavenCentral）
+  - 用途：主题设置里的「Miuix」界面风格（HyperOS 观感）——分组卡片、胶囊开关、底部导航栏
+- 说明：该库采用 Apache-2.0，允许以二进制依赖方式使用；本项目未复制其源码。
+  构建时排除了它声明的 `material3-window-size-class`（字节码未引用，且会把 Material3 顶到 alpha 版）。
+  完整许可证文本见：https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE
+
 ## 二、官方文档与官方客户端（非代码借鉴）
 
 | 来源 | 用途 | 位置 |

@@ -11,7 +11,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import dev.aigw.app.data.CrashReporter
 import dev.aigw.app.ui.theme.DeepInk
 import dev.aigw.app.ui.theme.LocalAppColors
-import dev.aigw.app.ui.theme.formatHex
 import dev.aigw.core.usage.StorageAudit
 import dev.aigw.core.usage.StorageEntry
 import dev.aigw.core.usage.StorageReport
@@ -253,7 +251,7 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
+            AppSwitch(
                 checked = state.autoCheckUpdate,
                 onCheckedChange = { viewModel.setAutoCheckUpdate(it) },
             )
@@ -339,21 +337,24 @@ private fun EditorialSwitchRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            AppSwitch(checked = checked, onCheckedChange = onCheckedChange)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-/** 外观主题条目的元信息：当前模式 + 是否自定义金色。 */
+/** 外观主题条目的元信息：当前风格 + 明暗模式。 */
 private fun appearanceMeta(state: AppUiState): String {
     val mode = when (state.themeMode) {
         dev.aigw.app.ui.theme.ThemeMode.Light -> "浅色"
         dev.aigw.app.ui.theme.ThemeMode.Dark -> "深色"
         dev.aigw.app.ui.theme.ThemeMode.System -> "自动"
     }
-    val customGold = formatHex(state.goldStart) != "#D4A843" || formatHex(state.goldEnd) != "#B88A20"
-    return mode + " · " + (if (customGold) formatHex(state.goldStart) else "默认金")
+    val style = when (state.uiStyle) {
+        dev.aigw.app.ui.theme.UiStyle.Miuix -> "Miuix"
+        dev.aigw.app.ui.theme.UiStyle.Default -> "默认"
+    }
+    return style + " · " + mode
 }
 
 private fun appVersion(context: android.content.Context): String = runCatching {
