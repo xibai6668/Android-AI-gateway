@@ -210,4 +210,17 @@ class LoomyPointsClientTest {
     ) { base ->
         assertTrue(provider(base).creditPacks(account()).isEmpty())
     }
+
+    @Test
+    fun `兑换遇人机验证要求时如实报错而不是当成成功`() = withUpstream(
+        mapOf(
+            LoomyConstants.PATH_POINTS_ACTIVATION to """{"code":"000000","data":{"rewardProtection":{"rewardGranted":false,"rewardVerification":{"verificationId":"v1","captchaId":"c1","expiresAt":1}}}}""",
+        ),
+    ) { base ->
+        // Loomy 2.0 起发积分动作可能回「业务码成功但要求人机验证」，验证材料无法代验，
+        // 识别到必须报错，不能按 activated 默认值当成功吃掉。
+        val e = assertFailsWith<LoomyApiException> { LoomyPointsClient(base).activate("st", "INVITE") }
+        assertEquals("REWARD_VERIFICATION_REQUIRED", e.upstreamCode)
+        assertTrue(e.message?.contains("人机验证") == true, "实际：${e.message}")
+    }
 }

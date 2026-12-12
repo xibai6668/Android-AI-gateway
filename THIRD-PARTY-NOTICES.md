@@ -100,7 +100,21 @@
     积分模型 `availableBalance = balance + dailyBalance`
   - 该文档纠正了本项目 2.11.0 关于「Loomy 会话 id 决定缓存桶」的错误假设（2.11.2 已回滚）
 
-### 8. wild-work
+### 8. magpie-community/plugins（loomy 插件）
+
+- 地址：https://github.com/magpie-community/plugins（`packages/loomy`）
+- 作者：magpie-community
+- 许可证：MIT
+- 借鉴内容：
+  - Loomy 2.0（2026-12-03 上线）客户端身份头：`X-Loomy-Client: loomy-desktop/2.0.0`、
+    `X-Loomy-Kernel: pi/1.4.0`、`TurnId`、按账号派生的 `X-Loomy-Device-ID`；缺这些头时
+    上游裁决层不再回复对话请求（其 issue #1970「loomy客户端出新版了，插件模型不回复了」）
+  - `Content-Type` 必须带 `charset=utf-8`（上游对无 charset 的 body 按 GBK 解码）
+  - Loomy 2.0 起发积分动作的人机验证（极验 GT4）响应形态：`rewardProtection.rewardVerification`
+  - 2.0 模型目录的扁平行形态（`input_modalities`/`output_modalities`）与「输出不含 text 的
+    视频模型必须过滤」的判据
+
+### 9. wild-work
 
 - 地址：https://github.com/rockswang/wild-work
 - 作者：rockswang
@@ -109,7 +123,7 @@
   - Trae 签到/积分接口对设备指纹头的要求（缺任一项上游以 9074「当前参与用户太多」拒绝）
   - Trae 国际版错误码与区域端点行为
 
-### 9. open-claude-ui
+### 10. open-claude-ui
 
 - 地址：https://github.com/Caho1/open-claude-ui
 - 作者：Caho1
@@ -151,7 +165,7 @@
   SOFTWARE.
   ```
 
-### 10. WorkBuddy-Daily
+### 11. WorkBuddy-Daily
 
 - 地址：https://github.com/L0NE-6/WorkBuddy-Daily
 - 作者：L0NE-6
@@ -192,7 +206,7 @@
   SOFTWARE.
   ```
 
-### 11. Calvin-LL/Reorderable
+### 12. Calvin-LL/Reorderable
 
 - 地址：https://github.com/Calvin-LL/Reorderable
 - 作者：Calvin Liang（Calvin-LL）
@@ -204,7 +218,7 @@
   按许可证要求在分发时保留版权声明。完整许可证文本见：
   https://github.com/Calvin-LL/Reorderable/blob/main/LICENSE
 
-### 12. Haze
+### 13. Haze
 
 - 地址：https://github.com/chrisbanes/haze
 - 作者：Chris Banes
@@ -215,7 +229,7 @@
 - 选版说明：2.x 需要 Kotlin 2.4 / Compose 1.12，1.6.10 是最后一个用 Kotlin 2.1.0 构建的版本，
   与本项目编译器一致；其 API 差异（`HazeStyle` 而非 `HazeMaterials`）已按实际构件确认。
 
-### 13. Miuix
+### 14. Miuix
 
 - 地址：https://github.com/compose-miuix-ui/miuix
 - 作者：compose-miuix-ui 及贡献者

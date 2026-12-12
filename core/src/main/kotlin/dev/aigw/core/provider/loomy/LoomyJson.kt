@@ -35,3 +35,26 @@ internal fun decodeEnvelope(status: Int, body: String): JsonObject {
     }
     return obj
 }
+
+/**
+ * Loomy 2.0 给发积分的动作加了人机验证（极验 GT4）：上游可能回业务码成功，但 `data` 里
+ * 带 `rewardVerification`（或 `rewardProtection.rewardVerification`），实际并未发放。
+ * 验证材料是服务端私钥签名的一次性凭据，无法代验，识别到就如实告知，不能当成成功。
+ */
+internal fun rewardVerificationRequired(data: JsonObject): Boolean {
+    val text = data.toString()
+    return text.contains("rewardVerification") || text.contains("FREE_REWARD_VERIFICATION_REQUIRED")
+}
+
+/** 识别到人机验证要求时如实抛错：验证材料无法代验，不能当成成功吃掉。 */
+internal fun requireNoRewardVerification(data: JsonObject) {
+    if (rewardVerificationRequired(data)) {
+        throw LoomyApiException(
+            200,
+            LoomyErrorKind.CLIENT,
+            data.toString(),
+            "REWARD_VERIFICATION_REQUIRED",
+            overrideMessage = "上游要求先完成人机验证，请在官方 Loomy 客户端完成验证后重试",
+        )
+    }
+}

@@ -96,11 +96,19 @@ class LoomyModelCatalog(
             val item = runCatching { element.asJsonObject }.getOrNull() ?: continue
             val id = item.str("id").trim()
             if (id.isEmpty()) continue
+            // Loomy 2.0 目录行是扁平的 `{id, type, input_modalities, output_modalities, ...}`
+            // （2026-11 起）；旧的嵌套形态（`modalities`/`capabilities`）仍按原样读，两套并存取并集。
+            // `type` 是上游自己标错过的字段（seedance 视频模型被标成 chat），判定输出能力
+            // 以 output_modalities 为准：不含 text 的行是视频模型，请求必 404，直接跳过。
+            val outputModalities = item.objOrNull("capabilities")?.arrayOrNull("output_modalities")
+                ?: item.arrayOrNull("output_modalities")
+            val isVideo = item.str("type").equals("video", ignoreCase = true)
+            if (isVideo || (outputModalities != null && outputModalities.none { it.asString == "text" })) continue
             val limit = item.objOrNull("limit")
             val context = limit?.long("context") ?: item.long("context_length")
             val output = limit?.long("output") ?: item.long("max_output_tokens")
             val capabilities = item.objOrNull("capabilities")
-            val inputModalities = item.objOrNull("modalities")?.arrayOrNull("input")
+            val inputModalities = item.objOrNull("modalities")?.arrayOrNull("input") ?: item.arrayOrNull("input_modalities")
             val hasImage = inputModalities?.any { it.asString == "image" } == true
             // 音频能力必须显式采集：不取就丢掉，转写端点只能靠猜
             val hasAudio = inputModalities?.any { it.asString == "audio" } == true
@@ -110,7 +118,7 @@ class LoomyModelCatalog(
                     name = item.str("name").ifEmpty { item.str("displayName").ifEmpty { id } },
                     contextLength = context,
                     outputLength = output,
-                    reasoning = item.bool("reasoning") || item.bool("supports_reasoning"),
+                    reasoning = item.bool("reasoning") || (capabilities?.bool("reasoning") == true) || item.bool("supports_reasoning"),
                     toolCall = item.bool("tool_call") || capabilities?.bool("function_calling") == true,
                     attachment = item.bool("attachment") || hasImage,
                     audio = hasAudio,

@@ -75,8 +75,29 @@ object LoomyConstants {
     /** 模型服务对缺 `traceparent` 的请求会挂到超时，所以每个请求都要带。 */
     const val TRACEPARENT_HEADER = "traceparent"
 
-    /** 版本头，官方客户端用 `loomy-version`。 */
+    /** 版本头，官方客户端用 `loomy-version`。
+     *  0.9 客户端的版本头；Loomy 2.0 客户端改由 `X-Loomy-Client` 等身份头表明自身，
+     *  对话请求不再发这个头（实测对齐 2.0 的实现不发）。积分/模型等接口仍按存在性校验，保留。 */
     const val VERSION_HEADER = "loomy-version"
+
+    /** Loomy 2.0 客户端身份头：固定契约，上游请求指纹按它判定（2026-12-03 Loomy 2.0 上线后，
+     *  不带身份头的 chat 请求不再得到回复）。值与官方 2.0 客户端 `loomy-desktop/2.0.0` 一致。 */
+    const val CLIENT_ID_HEADER = "X-Loomy-Client"
+    const val CLIENT_ID_VALUE = "loomy-desktop/2.0.0"
+
+    /** Loomy 2.0 的对话内核标识（官方默认内核 `pi/1.4.0`），仅对话请求携带。 */
+    const val KERNEL_HEADER = "X-Loomy-Kernel"
+    const val KERNEL_VALUE = "pi/1.4.0"
+
+    /** 安装实例设备 id（官方客户端每个安装固定一个，`desktop-<uuid>`）。按账号从 userid 派生，
+     *  保证同一账号每次请求看起来是同一台安装。 */
+    const val DEVICE_ID_HEADER = "X-Loomy-Device-ID"
+
+    /** 轮次 id，官方 2.0 客户端与 MsgId 同值。 */
+    const val TURN_ID_HEADER = "turnid"
+
+    /** 请求体 Content-Type 必须带 charset=utf-8：上游对无 charset 的 body 按 GBK 解码，中文会乱码。 */
+    const val JSON_CHARSET_CONTENT_TYPE = "application/json;charset=utf-8"
 
     /** session 认证头（非标准，官方客户端用裸 `token`）。
      *  注意：只有积分/模型类接口用它；对话接口要 `Authorization: Bearer`（已实测）。 */
