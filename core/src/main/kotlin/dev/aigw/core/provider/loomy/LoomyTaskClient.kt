@@ -59,9 +59,10 @@ class LoomyTaskClient(
 
     fun complete(session: String, key: String): TaskCompletion {
         val body = JsonObject().apply { addProperty("key", key) }.toString()
-        val headers = apiHeaders(session) + mapOf("Content-Type" to "application/json")
+        val headers = apiHeaders(session) + mapOf("Content-Type" to LoomyConstants.JSON_CHARSET_CONTENT_TYPE)
         val (status, responseBody) = httpJson("$apiBase${LoomyConstants.PATH_ONBOARDING_COMPLETE}", "POST", headers, body)
         val data = decodeEnvelope(status, responseBody).objOrNull("data") ?: JsonObject()
+        requireNoRewardVerification(data)
         return TaskCompletion(
             key = key,
             alreadyCompleted = data.bool("alreadyCompleted"),

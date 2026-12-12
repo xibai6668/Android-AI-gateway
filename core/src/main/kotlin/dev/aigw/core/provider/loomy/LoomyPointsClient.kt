@@ -76,13 +76,16 @@ class LoomyPointsClient(
     /** 用邀请码兑换积分（对应客户端「设置 → 邀请码 → 兑换积分」）。 */
     fun activate(session: String, inviteCode: String): Boolean {
         val body = JsonObject().apply { addProperty("inviteCode", inviteCode) }.toString()
-        return post(LoomyConstants.PATH_POINTS_ACTIVATION, session, body).bool("activated", true)
+        val data = post(LoomyConstants.PATH_POINTS_ACTIVATION, session, body)
+        requireNoRewardVerification(data)
+        return data.bool("activated", true)
     }
 
     /** 用兑换码兑换积分。 */
     fun redeemCode(session: String, code: String): Boolean {
         val body = JsonObject().apply { addProperty("code", code) }.toString()
         val data = post(LoomyConstants.PATH_REDEMPTION_REDEEM, session, body)
+        requireNoRewardVerification(data)
         // 上游未明确回传字段，只要业务码成功即视为成功
         return data.bool("redeemed", true)
     }
@@ -96,7 +99,7 @@ class LoomyPointsClient(
     }
 
     private fun post(path: String, session: String, body: String): JsonObject {
-        val headers = apiHeaders(session) + mapOf("Content-Type" to "application/json")
+        val headers = apiHeaders(session) + mapOf("Content-Type" to LoomyConstants.JSON_CHARSET_CONTENT_TYPE)
         val (status, responseBody) = httpJson("$apiBase$path", "POST", headers, body)
         return decodeEnvelope(status, responseBody).objOrNull("data") ?: JsonObject()
     }

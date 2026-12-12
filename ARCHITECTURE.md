@@ -104,14 +104,14 @@
 2. **对话模型代转写**：Antigravity / Loomy 把音频作为 `input_audio` part 发给模型，让它逐字复述。
    质量不如 ASR（长音频会漏字、专名易错），且**只在模型目录真的声明了音频输入时**才允许：
    - Antigravity：`fetchAvailableModels` 里的 `inputModalities`（兼容 `supportedInputModalities` / `input_modalities`）含 audio → `ProviderModel.extra["audio"]="1"`
-   - Loomy：`modalities.input` 含 audio → 同上
+   - Loomy：`modalities.input` 或 2.0 扁平 `input_modalities` 含 audio → 同上
 
 铁律：**目录没声明音频能力就不得硬塞给文本模型**。模型会静默丢掉音频并回一段与录音无关的文本，
 那是凭空编造。`audioCandidateRoutes` 里有原生端点的供应商排在前面，不指定 model 时不会被悄悄导向差链路。
 | `provider/antigravity/` | Google Antigravity（Gemini 协议）| **凭证策略见下文第 5 节，严禁回退**；额度查询完全对接 CLIProxyAPI |
 | `provider/codebuddy/` | 腾讯 WorkBuddy（国内 copilot.tencent.com / 国际 workbuddy.ai）| 上游拒绝非流式，必须 stream:true |
 | `provider/trae/` | 字节 Trae SOLO 通道（最重的协议转换）| |
-| `provider/loomy/` | 讯飞 Loomy（HTTP 200 + 业务码陷阱）| 模型目录 `modalities.input` 的 audio 位要采集，转写靠它路由 |
+| `provider/loomy/` | 讯飞 Loomy（HTTP 200 + 业务码陷阱）| 模型目录 `modalities.input`/扁平 `input_modalities` 的 audio 位要采集，转写靠它路由；2.0 起对话须带 `X-Loomy-Client` 等身份头与 `charset=utf-8` |
 | `provider/raccoon/` | 商汤小浣熊（`xiaohuanxiong.com`，web 通道，网页回调登录）| OpenAI 结构包在 `data` 里、`delta` 是字符串；字段用标准名（v2 是 LiteLLM 层，`max_new_tokens` 会被 500 拒）；有积分余额接口 |
 | `provider/custom/` | 任意 OpenAI 兼容中转站 | 一个 key = 一个账号 |
 | `store/KeyValueStore.kt` | 存储抽象（App 侧用 EncryptedSharedPreferences 实现）；`flush()` 默认空实现，供合并提交型存储强刷 | |
