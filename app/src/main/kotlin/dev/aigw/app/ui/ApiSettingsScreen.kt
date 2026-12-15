@@ -83,7 +83,7 @@ fun ApiSettingsScreen(state: AppUiState, viewModel: AppViewModel, onBack: () -> 
             if (settings.exposeLan) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "局域网内其它设备也能访问。已开启「无 Key 调用」时，局域网请求仍要求带 Key（本机不受影响）。",
+                    text = "局域网内其它设备也能访问。开启「无 Key 调用」后局域网请求同样免 Key，请注意网络环境可信。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

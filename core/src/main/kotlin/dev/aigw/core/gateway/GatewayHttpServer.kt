@@ -2005,13 +2005,10 @@ class GatewayHttpServer(
     /**
      * 「无 Key 调用」是否对该请求生效。
      *
-     * 本机总是生效；局域网暴露时只对本机生效——否则同网段任何设备（含任意网页）
-     * 都能直接刷你的额度。抽成纯函数是为了能直接测这几行判定，不必伪造来源 IP。
+     * 开关对局域网与本机一视同仁：开启后所有来源都免 Key。局域网暴露时若不想被任意
+     * 设备白嫖额度，应关闭该开关或改用 CORS 白名单限制网页来源。
      */
-    internal fun noKeyAllowedFor(remoteIp: String?, exposeLan: Boolean, allowNoKey: Boolean): Boolean {
-        if (!allowNoKey) return false
-        return isLoopbackAddress(remoteIp) || !exposeLan
-    }
+    internal fun noKeyAllowedFor(allowNoKey: Boolean): Boolean = allowNoKey
 
     private fun authorized(session: NanoHTTPD.IHTTPSession): Boolean = checkAuth(session).ok
 
@@ -2038,7 +2035,7 @@ class GatewayHttpServer(
 
         // 局域网暴露时「无 Key 调用」只对本机生效：否则同网段任何设备都能直接用你的额度。
         // 本机行为不变（不至于升级后自己的面板脚本/客户端突然连不上）。
-        if (noKeyAllowedFor(session.remoteIpAddress, settings.exposeLan, settings.allowNoKey)) {
+        if (noKeyAllowedFor(settings.allowNoKey)) {
             return AuthResult(true)
         }
         val expected = settings.apiKey

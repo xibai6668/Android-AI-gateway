@@ -172,21 +172,14 @@ class GatewayHttpServerTest {
     }
 
     @Test
-    fun `局域网暴露时无 Key 调用不再对非本机放行`() {
-        // 回归：exposeLan + allowNoKey 曾让同网段任何设备直接白嫖额度。
-        // 直接测判定函数：真实 remoteIp 在回环测试里伪造不了。
+    fun `无 Key 调用开关对局域网与本机一致生效`() {
         val engine = GatewayEngine(InMemoryKeyValueStore())
         val server = GatewayHttpServer(engine, "127.0.0.1", 0)
 
-        // 本机：无论是否监听局域网都免 Key
-        assertTrue(server.noKeyAllowedFor("127.0.0.1", exposeLan = true, allowNoKey = true))
-        assertTrue(server.noKeyAllowedFor("::1", exposeLan = true, allowNoKey = true))
-        // 未开局域网：不会收到非本机请求，行为不变
-        assertTrue(server.noKeyAllowedFor("192.168.1.50", exposeLan = false, allowNoKey = true))
-        // 开了局域网 + 无 Key：同网段设备必须带 Key
-        assertTrue(!server.noKeyAllowedFor("192.168.1.50", exposeLan = true, allowNoKey = true))
-        // 关了「无 Key 调用」：谁都要带 Key
-        assertTrue(!server.noKeyAllowedFor("127.0.0.1", exposeLan = false, allowNoKey = false))
+        // 开启「无 Key 调用」：局域网与本机请求都免 Key
+        assertTrue(server.noKeyAllowedFor(allowNoKey = true))
+        // 关闭「无 Key 调用」：谁都要带 Key
+        assertTrue(!server.noKeyAllowedFor(allowNoKey = false))
     }
 
     @Test
