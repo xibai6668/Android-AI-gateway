@@ -130,8 +130,8 @@ dependencies {
 
     // 液态玻璃底栏：真正的背景模糊（backdrop blur）。Compose 原生做不到。
     // 2.x 把模糊能力拆到独立 artifact，haze 只保留 HazeState 等基础设施。
-    implementation("dev.chrisbanes.haze:haze:2.1.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+    implementation("dev.chrisbanes.haze:haze:2.2.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
 
     // 界面风格「Miuix」：小米 HyperOS 设计语言的官方 Compose 组件库（Apache-2.0）。
     // 只引核心 ui 模块，图标沿用 material-icons-extended，避免再进一套图标资源。
