@@ -56,4 +56,7 @@ sealed interface SubPage {
 
     /** 崩溃日志：应用异常退出时的堆栈记录。 */
     data object CrashLog : SubPage
+
+    /** 问题反馈：生成脱敏诊断包并提交到 GitHub。 */
+    data object Diagnostics : SubPage
 }

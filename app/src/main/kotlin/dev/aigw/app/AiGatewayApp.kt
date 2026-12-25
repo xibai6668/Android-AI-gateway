@@ -55,6 +55,12 @@ class AiGatewayApp : Application() {
                         detail = "崩溃现场日志，最多 10 份",
                         clearable = true,
                     ),
+                    dev.aigw.core.usage.StorageAudit.DirectoryGroup(
+                        name = dev.aigw.core.usage.StorageReport.NAME_DIAGNOSTICS,
+                        dir = diagnosticDir(),
+                        detail = "分享过的诊断包，已发出即可删除",
+                        clearable = true,
+                    ),
                 )
             },
         )
@@ -122,10 +128,16 @@ class AiGatewayApp : Application() {
 
     /** 应用内更新的安装包缓存目录（与 [AppViewModel.downloadUpdate] 写入的位置一致）。 */
     fun updateApkDir(): File = File(cacheDir, "updates")
+
+    /** 诊断包缓存目录（与 [AppViewModel.prepareDiagnosticZip] 写入的位置一致）。 */
+    fun diagnosticDir(): File = File(cacheDir, "diagnostics")
 }
 
 /** 应用内更新的安装包缓存目录；见 [AiGatewayApp.updateApkDir]。 */
 fun Context.updateApkDir(): File = (applicationContext as AiGatewayApp).updateApkDir()
+
+/** 诊断包缓存目录；见 [AiGatewayApp.diagnosticDir]。 */
+fun Context.diagnosticDir(): File = (applicationContext as AiGatewayApp).diagnosticDir()
 
 /**
  * 取得进程内唯一的网关引擎。

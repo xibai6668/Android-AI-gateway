@@ -2,4 +2,6 @@
 <paths>
     <!-- 应用内更新下载的 APK 落在 cacheDir/updates/，安装时经 FileProvider 分享给系统安装器 -->
     <cache-path name="updates" path="updates/" />
+    <!-- 诊断包写在 cacheDir/diagnostics/，经 FileProvider 交给系统分享面板 -->
+    <cache-path name="diagnostics" path="diagnostics/" />
 </paths>

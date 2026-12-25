@@ -34,6 +34,7 @@ data class StorageReport(
         const val NAME_PENDING = "登录中间态"
         const val NAME_UPDATE_APK = "下载的更新包（缓存）"
         const val NAME_CRASH = "崩溃日志"
+        const val NAME_DIAGNOSTICS = "诊断包（缓存）"
     }
 }
 

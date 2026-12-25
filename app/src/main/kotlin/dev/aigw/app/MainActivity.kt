@@ -93,6 +93,7 @@ import dev.aigw.app.ui.LocalBottomContentPadding
 import dev.aigw.app.ui.AppUiState
 import dev.aigw.app.ui.ApiSettingsScreen
 import dev.aigw.app.ui.CrashLogScreen
+import dev.aigw.app.ui.DiagnosticsScreen
 import dev.aigw.app.ui.AppViewModel
 import dev.aigw.app.ui.AppearanceThemeScreen
 import dev.aigw.app.ui.ThemeSettingsScreen
@@ -215,7 +216,9 @@ private fun AppRoot(viewModel: AppViewModel, state: AppUiState) {
             // 最新文件就是它。消费一次后不再自动跳，避免每次启动都堵在崩溃页。
             val latest = CrashReporter.list(context).firstOrNull()
             if (latest != null && CrashReporter.consumeAutoOpen(context, latest)) {
-                subPage = SubPage.CrashLog
+                // 直接落到反馈页：崩溃后用户真正要的是「把现场交给作者」，
+                // 反馈页里能看到崩溃堆栈，也一键能打包提交；单看堆栈还要自己找地方发。
+                subPage = SubPage.Diagnostics
             }
         }
     }
@@ -370,6 +373,7 @@ private fun AppRoot(viewModel: AppViewModel, state: AppUiState) {
                 SubPage.ModelPricing -> ModelPricingScreen(state, viewModel) { subPage = null }
                 SubPage.RequestRewrite -> RequestRewriteScreen(state, viewModel) { subPage = null }
                 SubPage.CrashLog -> CrashLogScreen { subPage = null }
+                SubPage.Diagnostics -> DiagnosticsScreen(viewModel) { subPage = null }
                 null -> MainTabs(
                     viewModel = viewModel,
                     state = state,

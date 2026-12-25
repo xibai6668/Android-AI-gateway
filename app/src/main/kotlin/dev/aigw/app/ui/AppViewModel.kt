@@ -15,9 +15,11 @@ import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.aigw.app.data.ApkInstaller
+import dev.aigw.app.data.CrashReporter
 import dev.aigw.app.data.KeepAlive
 import dev.aigw.app.data.KeepAliveStatus
 import dev.aigw.app.gatewayEngine
+import dev.aigw.app.diagnosticDir
 import dev.aigw.app.updateApkDir
 import dev.aigw.app.ui.theme.Md3Contrast
 import dev.aigw.app.ui.theme.MiuixColorSpec
@@ -66,6 +68,9 @@ import dev.aigw.core.update.MirrorSpeedTest
 import dev.aigw.core.update.UpdateRepository
 import dev.aigw.core.update.UpdateSources
 import dev.aigw.core.usage.CallRecord
+import dev.aigw.core.usage.DiagnosticInput
+import dev.aigw.core.usage.DiagnosticReport
+import dev.aigw.core.usage.DiagnosticReportBuilder
 import dev.aigw.core.usage.LogLine
 import dev.aigw.core.usage.StorageAudit
 import dev.aigw.core.usage.StorageReport
@@ -88,6 +93,9 @@ private const val GOLD_PERSIST_DEBOUNCE_MS = 300L
 
 /** 项目仓库地址（GitHub）。 */
 private const val PROJECT_URL = "https://github.com/xibai6668/Android-AI-gateway"
+
+/** 新 Issue 链接的长度上限：留出余量，GitHub 与浏览器会在 8K 附近截断。 */
+private const val ISSUE_URL_MAX_CHARS = 6_000
 
 /** 外观偏好：动态取色、明暗模式、页面底色与金色渐变两端。 */
 class AppearanceStore(private val store: KeyValueStore) {
@@ -2119,6 +2127,148 @@ class AppViewModel(
             _state.value = _state.value.copy(notice = "没有可用的浏览器，无法打开项目地址")
         }
     }
+
+    // ------------------------------------------------------------------ 诊断报告
+
+    /**
+     * 生成脱敏诊断包。
+     *
+     * 采集与压缩都在 IO 线程：请求日志可能上千条，崩溃堆栈动辄几十 KB，
+     * 在主线程拼字符串会直接掉帧。
+     *
+     * [onResult] 回传报告与错误信息（空串表示成功）。
+     */
+    fun buildDiagnostics(description: String, onResult: (DiagnosticReport?, String) -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = "正在生成诊断包")
+            val result = withContext(Dispatchers.IO) {
+                runCatching { DiagnosticReportBuilder.build(diagnosticInput(description), diagnosticSecrets()) }
+            }
+            _state.value = _state.value.copy(busy = "")
+            result.fold(
+                onSuccess = { onResult(it, "") },
+                onFailure = { onResult(null, it.message ?: "生成诊断包失败") },
+            )
+        }
+    }
+
+    /**
+     * 把诊断包写进缓存目录，供系统分享经 FileProvider 交付。
+     *
+     * 文件落在 `cacheDir/diagnostics/`（可被系统回收），不占用户存储。
+     */
+    fun prepareDiagnosticZip(report: DiagnosticReport, onReady: (File?) -> Unit) {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = app.diagnosticDir().apply { mkdirs() }
+                    File(dir, report.zipFileName).apply { writeBytes(report.zipBytes) }
+                }.getOrNull()
+            }
+            onReady(file)
+        }
+    }
+
+    /**
+     * 打开预填好的 GitHub 新 Issue 页。
+     *
+     * 只预填标题与摘要正文，日志本体让用户手动把 zip 拖进附件框——
+     * 新 Issue 的 URL 长度有限（浏览器与 GitHub 都会在 8K 附近截断），塞日志必然失败。
+     */
+    fun openDiagnosticsIssue(report: DiagnosticReport) {
+        val title = "问题反馈：v${installedVersionName()} / ${android.os.Build.MODEL}"
+        val body = report.issueBody
+        val url = buildString {
+            append(PROJECT_URL)
+            append("/issues/new?title=")
+            append(urlEncode(title))
+            append("&body=")
+            append(urlEncode(body))
+        }
+        // 超长时按比例截断正文：宁可少一段模板，也不能让用户点开一个被截断到一半的正文
+        val safe = if (url.length <= ISSUE_URL_MAX_CHARS) {
+            url
+        } else {
+            val keep = (body.length * (ISSUE_URL_MAX_CHARS.toDouble() / url.length)).toInt().coerceAtLeast(200)
+            "$PROJECT_URL/issues/new?title=" + urlEncode(title) +
+                "&body=" + urlEncode(body.take(keep) + "\n\n（正文过长已截断，完整信息见附件诊断包）")
+        }
+        if (!openBrowser(safe)) {
+            _state.value = _state.value.copy(notice = "没有可用的浏览器，无法打开反馈页")
+        }
+    }
+
+    private fun diagnosticInput(description: String): DiagnosticInput {
+        val settings = engine.settings()
+        val security = engine.securitySettings()
+        val summary = engine.pool.summary()
+        val clients = engine.clientKeyStore.list()
+        val environment = buildList {
+            add("应用版本" to "${installedVersionName()}（build ${installedVersionCode()}）")
+            add("设备" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+            add(
+                "系统" to "Android ${android.os.Build.VERSION.RELEASE}（API ${android.os.Build.VERSION.SDK_INT}，" +
+                    "${android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}）",
+            )
+            add("界面风格" to "${_state.value.uiStyle.name} / ${_state.value.themeMode.name}")
+            add("网关" to if (engine.isRunning()) "运行中，端口 ${settings.port}" else "已停止，端口 ${settings.port}")
+            add(
+                "供应商" to engine.providers().joinToString("、") {
+                    "${it.id}${if (it.enabled) "" else "(停用)"}=${it.accountCount}"
+                }.ifEmpty { "（无）" },
+            )
+            add(
+                "账号池" to "共 ${summary.total}，可用 ${summary.usable}，" +
+                    "上游禁用 ${summary.disabled}，人工停用 ${summary.disabledByUser}",
+            )
+            add(
+                "接入" to "局域网友好 ${settings.exposeLan}，无 Key 调用 ${settings.allowNoKey}，" +
+                    "客户端密钥 ${clients.size} 把",
+            )
+            add(
+                "安全" to "反审核脱敏 ${security.sanitizeEnabled}，提示词替换 ${security.promptRewriteEnabled}，" +
+                    "账号限速 ${security.minIntervalMillis}ms",
+            )
+            add(
+                "日志" to "详细日志 ${settings.verboseLogging}，调用记录 ${settings.callLoggingEnabled}，" +
+                    "保留 ${settings.logRetentionDays} 天，环形容量 ${settings.requestLogCapacity} 条",
+            )
+            add("容错" to "最大换号 ${settings.maxRotate} 次，预刷新窗口 ${settings.refreshSkewSeconds} 秒")
+            add("默认供应商" to settings.defaultProvider)
+        }
+        return DiagnosticInput(
+            environment = environment,
+            logLines = engine.requestLog.lines(),
+            crashes = CrashReporter.list(app).take(CrashReporter.MAX_FILES).map { CrashReporter.read(it) },
+            calls = engine.callLogStore.list(),
+            health = engine.healthWindowOf().snapshot(),
+            description = description,
+        )
+    }
+
+    /**
+     * 需要精确抹除的密钥原文：网关密钥、客户端密钥与自定义供应商的 API Key。
+     *
+     * 这些值大部分没有能靠正则识别的固定前缀（客户端密钥可被用户自填），
+     * 只靠脱敏规则必然漏，所以按「本机实际存在的值」逐个替换。
+     */
+    private fun diagnosticSecrets(): List<String> = buildList {
+        add(engine.settings().apiKey)
+        addAll(engine.clientKeyStore.list().map { it.secret })
+        addAll(engine.settingsRepository.loadCustomProviders().flatMap { it.apiKeys })
+    }.filter { it.isNotBlank() }
+
+    private fun urlEncode(text: String): String =
+        java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+
+    private fun installedVersionCode(): Long = runCatching {
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION") info.versionCode.toLong()
+        }
+    }.getOrDefault(0L)
 
     fun openReleasePage(url: String) {
         if (!openBrowser(url)) {
