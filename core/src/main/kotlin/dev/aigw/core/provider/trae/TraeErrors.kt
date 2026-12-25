@@ -17,6 +17,12 @@ enum class TraeErrorKind {
     /** 4011 / 429：触发限流，可退避重试。 */
     SOFT_RATE,
 
+    /**
+     * HTTP 403 + `access_rejected`：上游对该客户端形态 / 端点的拒绝。
+     * 换号、换设备、重登、刷新 token 都无效；不是账号问题，也不是限流。
+     */
+    ENDPOINT_REJECTED,
+
     /** 1001 / HTTP 401：凭证失效，必须重新登录。 */
     SESSION_DEAD,
 
@@ -70,6 +76,8 @@ class TraeHttpException(
          * 拿不到再回退到按分类的中文说明。
          */
         fun userMessage(status: Int, kind: TraeErrorKind, body: String, code: Long): String {
+            // 端点级拒绝：上游原话只是 access_rejected [U002] 这类内部码，直接给出能看懂的说明
+            if (kind == TraeErrorKind.ENDPOINT_REJECTED) return TraeErrors.ENDPOINT_REJECTED_MESSAGE
             val upstream = TraeErrors.extractMessage(body).trim()
             // 只接受「看起来像人话」的上游消息。extractMessage 找不到 message/msg 字段时
             // 会回退返回原始 body（那是给日志用的），直接展示会把 {"code":4008} 这种 JSON 弹给用户。
@@ -82,6 +90,7 @@ class TraeHttpException(
                 9074L -> "签到被拒：设备指纹未通过校验"
                 4001L -> "模型或客户端版本不被上游接受"
                 else -> when (kind) {
+                    TraeErrorKind.ENDPOINT_REJECTED -> TraeErrors.ENDPOINT_REJECTED_MESSAGE
                     TraeErrorKind.SESSION_DEAD -> "凭证已失效，需要重新登录"
                     TraeErrorKind.MODEL_LIMIT -> "该模型当前不可用（套餐权益拒绝），换其它模型或等重置"
                     TraeErrorKind.PLAN_LIMIT -> "额度已耗尽，等每日重置或签到"
@@ -107,8 +116,14 @@ class TraeHttpException(
 
 object TraeErrors {
 
+    const val ENDPOINT_REJECTED_MESSAGE =
+        "Trae 拒绝了本客户端的对话通道（上游端点风控），换号或重新登录都无效；请等待上游放开或改用其它供应商"
+
     /** 按 HTTP 状态码 + 响应体里的业务 code 判断错误类别。 */
     fun fromStatus(status: Int, body: String): TraeErrorKind {
+        // 端点级拒绝必须先判定：它同样带 4011，落到 4011 分支会被误判成限流，
+        // 导致网关冷却账号、换号重试（换号换设备都无效）。
+        if (isEndpointRejected(status, body)) return TraeErrorKind.ENDPOINT_REJECTED
         val code = extractCode(body)
         return when {
             status == 401 -> TraeErrorKind.SESSION_DEAD
@@ -124,6 +139,30 @@ object TraeErrors {
             }
             else -> TraeErrorKind.CLIENT
         }
+    }
+
+    /**
+     * 是否是端点级拒绝：只认 `status == 403` + JSON 对象 body 里
+     * `message` / `msg` / `error.message` 任一非空字符串含 `access_rejected`（忽略大小写）。
+     *
+     * 不硬编码 `[U002]` 后缀：上游后缀（U001/U002…）会变。裸 `{"code":4011}`、
+     * 429/401/500 同文案、HTML/WAF 页、`invalid token` 都不算。
+     */
+    fun isEndpointRejected(status: Int, body: String): Boolean {
+        if (status != 403 || body.isEmpty()) return false
+        val obj = runCatching { JsonParser.parseString(body).asJsonObject }.getOrNull() ?: return false
+        val candidates = listOf(
+            obj.get("message"),
+            obj.get("msg"),
+            obj.objOrNull("error")?.get("message"),
+        )
+        for (element in candidates) {
+            if (element == null || element.isJsonNull || !element.isJsonPrimitive) continue
+            if (!element.asJsonPrimitive.isString) continue
+            val text = element.asString
+            if (text.isNotEmpty() && text.contains("access_rejected", ignoreCase = true)) return true
+        }
+        return false
     }
 
     /** 从响应体里取业务 code，取不到返回 0。 */

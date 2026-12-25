@@ -19,10 +19,15 @@ import dev.aigw.app.data.KeepAlive
 import dev.aigw.app.data.KeepAliveStatus
 import dev.aigw.app.gatewayEngine
 import dev.aigw.app.updateApkDir
+import dev.aigw.app.ui.theme.Md3Contrast
+import dev.aigw.app.ui.theme.MiuixColorSpec
+import dev.aigw.app.ui.theme.MiuixPaletteStyle
 import dev.aigw.app.ui.theme.ThemeMode
 import dev.aigw.app.ui.theme.UiStyle
 import dev.aigw.app.ui.theme.defaultAppColors
 import dev.aigw.app.ui.theme.formatHex
+import dev.aigw.app.ui.theme.md3DefaultSeed
+import dev.aigw.app.ui.theme.miuixDefaultKeyColor
 import dev.aigw.app.ui.theme.parseHexColor
 import dev.aigw.app.service.GatewayService
 import dev.aigw.app.service.GatewayTileService
@@ -140,6 +145,12 @@ class AppearanceStore(private val store: KeyValueStore) {
         store.delete(KEY_GOLD_END)
         store.delete(KEY_FLOATING_NAV)
         store.delete(KEY_UI_STYLE)
+        store.delete(KEY_MD3_SEED)
+        store.delete(KEY_MD3_CONTRAST)
+        store.delete(KEY_MIUIX_KEY)
+        store.delete(KEY_MIUIX_PALETTE)
+        store.delete(KEY_MIUIX_SPEC)
+        store.delete(KEY_MIUIX_DYNAMIC)
     }
 
     /**
@@ -157,16 +168,68 @@ class AppearanceStore(private val store: KeyValueStore) {
     /** 界面风格；未写过或值非法时回落默认黑金。 */
     fun uiStyle(): UiStyle = when (store.read(KEY_UI_STYLE)) {
         "miuix" -> UiStyle.Miuix
+        "md3" -> UiStyle.Md3
         else -> UiStyle.Default
     }
 
     fun setUiStyle(style: UiStyle) {
-        store.write(KEY_UI_STYLE, if (style == UiStyle.Miuix) "miuix" else "default")
+        store.write(
+            KEY_UI_STYLE,
+            when (style) {
+                UiStyle.Miuix -> "miuix"
+                UiStyle.Md3 -> "md3"
+                UiStyle.Default -> "default"
+            },
+        )
+    }
+
+    /** MD3 源色（hex）；未写过或非法时回落 M3 基线紫。 */
+    fun md3SeedHex(): String = store.read(KEY_MD3_SEED) ?: DEFAULT_MD3_SEED
+
+    fun setMd3SeedHex(hex: String) {
+        store.write(KEY_MD3_SEED, hex)
+    }
+
+    /** MD3 对比度档位；未写过或非法时回落标准。 */
+    fun md3Contrast(): Md3Contrast = Md3Contrast.of(store.read(KEY_MD3_CONTRAST))
+
+    fun setMd3Contrast(contrast: Md3Contrast) {
+        store.write(KEY_MD3_CONTRAST, contrast.name)
+    }
+
+    /** Miuix 主题色（hex）；未写过或非法时回落 HyperOS 蓝。 */
+    fun miuixKeyHex(): String = store.read(KEY_MIUIX_KEY) ?: DEFAULT_MIUIX_KEY
+
+    fun setMiuixKeyHex(hex: String) {
+        store.write(KEY_MIUIX_KEY, hex)
+    }
+
+    /** Miuix 色板风格；未写过或非法时回落 TonalSpot。 */
+    fun miuixPaletteStyle(): MiuixPaletteStyle = MiuixPaletteStyle.of(store.read(KEY_MIUIX_PALETTE))
+
+    fun setMiuixPaletteStyle(style: MiuixPaletteStyle) {
+        store.write(KEY_MIUIX_PALETTE, style.name)
+    }
+
+    /** Miuix 色彩规格；未写过或非法时回落 Spec2021。 */
+    fun miuixColorSpec(): MiuixColorSpec = MiuixColorSpec.of(store.read(KEY_MIUIX_SPEC))
+
+    fun setMiuixColorSpec(spec: MiuixColorSpec) {
+        store.write(KEY_MIUIX_SPEC, spec.name)
+    }
+
+    /** Miuix 是否跟随系统壁纸取色（Android 12+）。 */
+    fun miuixDynamicColor(): Boolean = store.read(KEY_MIUIX_DYNAMIC) == "1"
+
+    fun setMiuixDynamicColor(enabled: Boolean) {
+        store.write(KEY_MIUIX_DYNAMIC, if (enabled) "1" else "0")
     }
 
     companion object {
         const val DEFAULT_GOLD_START = "#D4A843"
         const val DEFAULT_GOLD_END = "#B88A20"
+        const val DEFAULT_MD3_SEED = "#6750A4"
+        const val DEFAULT_MIUIX_KEY = "#3482FF"
 
         private const val KEY_DYNAMIC = "settings/appearance.dynamicColor"
         private const val KEY_MODE = "settings/appearance.themeMode"
@@ -175,6 +238,12 @@ class AppearanceStore(private val store: KeyValueStore) {
         private const val KEY_GOLD_END = "settings/appearance.goldEndHex"
         private const val KEY_FLOATING_NAV = "settings/appearance.floatingNavBar"
         private const val KEY_UI_STYLE = "settings/appearance.uiStyle"
+        private const val KEY_MD3_SEED = "settings/appearance.md3SeedHex"
+        private const val KEY_MD3_CONTRAST = "settings/appearance.md3Contrast"
+        private const val KEY_MIUIX_KEY = "settings/appearance.miuixKeyHex"
+        private const val KEY_MIUIX_PALETTE = "settings/appearance.miuixPaletteStyle"
+        private const val KEY_MIUIX_SPEC = "settings/appearance.miuixColorSpec"
+        private const val KEY_MIUIX_DYNAMIC = "settings/appearance.miuixDynamicColor"
     }
 }
 
@@ -382,8 +451,20 @@ data class AppUiState(
     val homeHidden: Set<HomeWidget> = emptySet(),
     /** 底部导航是否悬浮（主题设置里的开关，默认关闭）。 */
     val floatingNavBar: Boolean = false,
-    /** 界面风格：默认黑金或 Miuix（HyperOS）。 */
+    /** 界面风格：默认黑金、Miuix（HyperOS）或 MD3（Material 3）。 */
     val uiStyle: UiStyle = UiStyle.Default,
+    /** MD3 源色（Material 3 色彩体系的 seed）。 */
+    val md3Seed: Color = md3DefaultSeed,
+    /** MD3 对比度档位。 */
+    val md3Contrast: Md3Contrast = Md3Contrast.Standard,
+    /** Miuix 主题色（默认 HyperOS 蓝）。 */
+    val miuixKeyColor: Color = miuixDefaultKeyColor,
+    /** Miuix 色板风格。 */
+    val miuixPaletteStyle: MiuixPaletteStyle = MiuixPaletteStyle.TonalSpot,
+    /** Miuix 色彩规格。 */
+    val miuixColorSpec: MiuixColorSpec = MiuixColorSpec.Spec2021,
+    /** Miuix 是否跟随系统壁纸取色。 */
+    val miuixDynamicColor: Boolean = false,
 ) {
     /** 某个供应商的账号。 */
     fun accountsOf(providerId: String): List<AccountStatus> = accounts.filter { it.providerId == providerId }
@@ -448,6 +529,12 @@ class AppViewModel(
             homeHidden = homeLayout.hidden(),
             floatingNavBar = appearance.floatingNavBar(),
             uiStyle = appearance.uiStyle(),
+            md3Seed = parseHexColor(appearance.md3SeedHex()) ?: md3DefaultSeed,
+            md3Contrast = appearance.md3Contrast(),
+            miuixKeyColor = parseHexColor(appearance.miuixKeyHex()) ?: miuixDefaultKeyColor,
+            miuixPaletteStyle = appearance.miuixPaletteStyle(),
+            miuixColorSpec = appearance.miuixColorSpec(),
+            miuixDynamicColor = appearance.miuixDynamicColor(),
         ),
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -1188,7 +1275,7 @@ class AppViewModel(
         }
     }
 
-    /** 恢复默认外观（界面风格、明暗模式、页面底色、金色渐变、悬浮底栏）。 */
+    /** 恢复默认外观（界面风格、明暗模式、页面底色、金色渐变、悬浮底栏、两风格自定义）。 */
     fun resetAppearance() {
         persistAppearanceJob?.cancel()
         _state.value = _state.value.copy(
@@ -1198,6 +1285,12 @@ class AppViewModel(
             goldStart = defaultAppColors.goldStart,
             goldEnd = defaultAppColors.goldEnd,
             floatingNavBar = false,
+            md3Seed = md3DefaultSeed,
+            md3Contrast = Md3Contrast.Standard,
+            miuixKeyColor = miuixDefaultKeyColor,
+            miuixPaletteStyle = MiuixPaletteStyle.TonalSpot,
+            miuixColorSpec = MiuixColorSpec.Spec2021,
+            miuixDynamicColor = false,
         )
         viewModelScope.launch {
             withContext(Dispatchers.IO) { appearance.reset() }
@@ -1215,6 +1308,54 @@ class AppViewModel(
     fun setUiStyle(style: UiStyle) {
         _state.value = _state.value.copy(uiStyle = style)
         viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setUiStyle(style) } }
+    }
+
+    /** 设置 MD3 源色（hex，需为 #RRGGBB）。 */
+    fun setMd3Seed(hex: String) {
+        val parsed = parseHexColor(hex)
+        if (parsed == null) {
+            notice("颜色代码需要是 #RRGGBB 格式")
+            return
+        }
+        _state.value = _state.value.copy(md3Seed = parsed)
+        val code = formatHex(parsed)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setMd3SeedHex(code) } }
+    }
+
+    /** 设置 MD3 对比度档位。 */
+    fun setMd3Contrast(contrast: Md3Contrast) {
+        _state.value = _state.value.copy(md3Contrast = contrast)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setMd3Contrast(contrast) } }
+    }
+
+    /** 设置 Miuix 主题色（hex，需为 #RRGGBB）。 */
+    fun setMiuixKeyColor(hex: String) {
+        val parsed = parseHexColor(hex)
+        if (parsed == null) {
+            notice("颜色代码需要是 #RRGGBB 格式")
+            return
+        }
+        _state.value = _state.value.copy(miuixKeyColor = parsed)
+        val code = formatHex(parsed)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setMiuixKeyHex(code) } }
+    }
+
+    /** 设置 Miuix 色板风格。 */
+    fun setMiuixPaletteStyle(style: MiuixPaletteStyle) {
+        _state.value = _state.value.copy(miuixPaletteStyle = style)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setMiuixPaletteStyle(style) } }
+    }
+
+    /** 设置 Miuix 色彩规格。 */
+    fun setMiuixColorSpec(spec: MiuixColorSpec) {
+        _state.value = _state.value.copy(miuixColorSpec = spec)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setMiuixColorSpec(spec) } }
+    }
+
+    /** Miuix 跟随系统壁纸取色开关。 */
+    fun setMiuixDynamicColor(enabled: Boolean) {
+        _state.value = _state.value.copy(miuixDynamicColor = enabled)
+        viewModelScope.launch { withContext(Dispatchers.IO) { appearance.setMiuixDynamicColor(enabled) } }
     }
 
     /**

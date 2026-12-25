@@ -241,6 +241,57 @@
   构建时排除了它声明的 `material3-window-size-class`（字节码未引用，且会把 Material3 顶到 alpha 版）。
   完整许可证文本见：https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE
 
+### 15. magpie-community/plugins（trae 插件）
+
+- 地址：https://github.com/magpie-community/plugins（`packages/trae`）
+- 作者：magpie-community contributors
+- 许可证：MIT
+- 借鉴内容（**仅协议行为与结论，代码为 Kotlin 重写**）：
+  - Trae 明文端点 `llm_utils_chat` 自 2026-12-21 起返回 HTTP 403 JSON `{"code":4011,"message":"access_rejected [U002]"}`
+    的端点级拒绝结论（不是账号问题、不是限流），与 `create_agent_task` 正常出字的对照
+  - `create_agent_task` 加密体（AES-256-GCM：根密钥前 8 字节与 8 字节 salt 异或、12 字节 nonce、
+    `X-Requested-At` 作 AAD、`base64(nonce||ct||tag)`）、桌面客户端头、请求体字段形状（`raw_rules`、
+    `mcp_tool_list`、`mcp_tool_name` 必须是 map）、消息拍平格式
+  - SSE 事件语义：`thought.thought` 是正文 / `reasoning_content` 是思考、`tool_call` 参数分片合并规则、
+    `run_mcp` 解包与 `client_` 前缀还原、`turn_completion` 收尾（见 `core/.../provider/trae/TraeAgentTask*.kt`）
+  - `create_agent_task` 请求体的 AES-256-GCM 固定根密钥（官方桌面客户端协议常量，不是账号凭据）：
+    取自 npm 包 `@magpie-community/opencode-trae-auth@0.2.93` 的 `agentv3.mjs` `BASE_KEY`，
+    按社区约定逐字节 XOR 掩码后 base64 存放在 `TraeAgentTaskKey`（只提高随手复制的门槛，不是安全边界）；
+    客户端升级若更换密钥需同步更新。使用该协议通道的风险（封号史、随客户端升级需维护、可能违反上游 ToS）由使用者承担
+  - 说明：未复制其代码；实现与测试均独立重写。
+
+### 16. iJetLi/dsh-providers-hub（trae-agent-task 笔记）
+
+- 地址：https://github.com/iJetLi/dsh-providers-hub（`docs/agent-notes/trae-agent-task.md`）
+- 作者：iJetLi 及贡献者
+- 许可证：仓库未找到 LICENSE 文件（截至 2026-12-25）
+- 借鉴内容：**仅参考行为结论，未复制任何代码**
+  - 同一 `session_id` 最多 3 轮、第 4 轮上游回流 `4000105 missing history count exceeded`，
+    仅换 `session_id`（保持 `conversation_id`）即可恢复、`4000105` 换新重发最多一次的自愈策略
+  - 非 Max 模式显式 `mode_type: 0` 与模型名去 `-max` 后缀（否则 4001 config item is empty）
+  - 与 `v5/generate` 的取舍结论（MCP 延迟加载问题），含图片 / Global 请求继续走 `llm_utils_chat`
+
+### 17. shuishuipingan/trae2api-hub
+
+- 地址：https://github.com/shuishuipingan/trae2api-hub
+- 作者：shuishuipingan
+- 许可证：MIT
+- 借鉴内容（**仅结论参考，未复制代码**）：
+  - `create_agent_task` 加密体线格式（`base64(nonce||ct||tag)`、`request_pin` 为 salt 的 16 位 hex、`requested_at` 为 AAD）
+    与加解密往返验证方法
+  - 图片上传链路三步（`get_resource_upload_url` → PUT → `commit_resource_upload_result`）：本项目尚未实现，
+    含图请求仍走 `llm_utils_chat`
+
+### 18. MaterialKolor（material-color-utilities）
+
+- 地址：https://github.com/jordond/materialkolor
+- 作者：Jordon de Hoog 及贡献者（Google Material color utilities 的 KMP 移植）
+- 许可证：MIT
+- 使用方式：**直接依赖发行版构件**，未修改其源码
+  - 构建依赖：`com.materialkolor:material-color-utilities:5.0.1`（mavenCentral）
+  - 用途：MD3 风格按官方色彩体系由源色生成整套色调调色板与 26 个颜色角色（`ui/theme/Md3Style.kt`）
+- 说明：原本已由 `miuix-ui` 作为运行时依赖带入（同版本），显式声明只为拿到编译期 API，不引入新坐标。
+
 ## 二、官方文档与官方客户端（非代码借鉴）
 
 | 来源 | 用途 | 位置 |

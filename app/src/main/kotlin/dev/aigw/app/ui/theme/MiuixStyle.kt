@@ -8,6 +8,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColors
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColors
 
@@ -30,8 +32,7 @@ private val MiuixSuccess = Color(0xFF10B981)
  * - `outline` 取 Miuix 的分隔线色：HyperOS 的卡片本来就没有描边，
  *   直接用控件轮廓色会给满屏卡片描上一圈边框。
  */
-private fun miuixMaterialScheme(dark: Boolean): ColorScheme {
-    val c: Colors = if (dark) miuixDarkColors() else miuixLightColors()
+private fun miuixMaterialScheme(dark: Boolean, c: Colors): ColorScheme {
     return if (dark) {
         darkColorScheme(
             primary = c.primary,
@@ -107,9 +108,36 @@ internal data class MiuixTokens(
     val shapes: Shapes,
 )
 
-/** 按明暗构造 Miuix 令牌。 */
-internal fun miuixTokens(dark: Boolean): MiuixTokens = MiuixTokens(
-    material = miuixMaterialScheme(dark),
-    miuix = if (dark) miuixDarkColors() else miuixLightColors(),
+/** 把本仓的自定义枚举映射回 Miuix 主题库的官方枚举。 */
+internal fun MiuixPaletteStyle.toLib(): ThemePaletteStyle = when (this) {
+    MiuixPaletteStyle.TonalSpot -> ThemePaletteStyle.TonalSpot
+    MiuixPaletteStyle.Neutral -> ThemePaletteStyle.Neutral
+    MiuixPaletteStyle.Vibrant -> ThemePaletteStyle.Vibrant
+    MiuixPaletteStyle.Expressive -> ThemePaletteStyle.Expressive
+    MiuixPaletteStyle.Rainbow -> ThemePaletteStyle.Rainbow
+    MiuixPaletteStyle.FruitSalad -> ThemePaletteStyle.FruitSalad
+    MiuixPaletteStyle.Monochrome -> ThemePaletteStyle.Monochrome
+    MiuixPaletteStyle.Fidelity -> ThemePaletteStyle.Fidelity
+    MiuixPaletteStyle.Content -> ThemePaletteStyle.Content
+}
+
+internal fun MiuixColorSpec.toLib(): ThemeColorSpec = when (this) {
+    MiuixColorSpec.Spec2021 -> ThemeColorSpec.Spec2021
+    MiuixColorSpec.Spec2025 -> ThemeColorSpec.Spec2025
+}
+
+/**
+ * 按明暗构造 Miuix 默认令牌（HyperOS 官方默认配色）。
+ *
+ * 自定义项（主题色 / 色板风格 / 色彩规格 / 跟随壁纸）走 [ThemeController] 的 Monet 生成，
+ * 默认值下仍用组件库自带配色，保证「默认风格」与升级前完全一致。
+ */
+internal fun miuixTokens(dark: Boolean): MiuixTokens =
+    miuixTokensFrom(dark, if (dark) miuixDarkColors() else miuixLightColors())
+
+/** 用一份具体的 Miuix 颜色集合构造令牌（供默认配色与自定义主题共用）。 */
+internal fun miuixTokensFrom(dark: Boolean, colors: Colors): MiuixTokens = MiuixTokens(
+    material = miuixMaterialScheme(dark, colors),
+    miuix = colors,
     shapes = MiuixShapes,
 )

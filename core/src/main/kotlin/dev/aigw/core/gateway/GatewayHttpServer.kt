@@ -706,11 +706,13 @@ class GatewayHttpServer(
                 if (failure != null) {
                     val elapsed = System.currentTimeMillis() - attemptStart
                     call.close()
-                    // 客户端问题（模型名/参数不对）不该连累供应商健康度，
-                    // 所以先判定 CLIENT 早返回，再决定是否计入熔断与指标。
-                    if (failure.kind == ErrorKind.CLIENT) {
+                    // 客户端问题（模型名/参数不对）不该连累供应商健康度；
+                    // 端点级拒绝（403 access_rejected）同理：不冷却、不计熔断、不换号，直接快速失败。
+                    if (failure.kind == ErrorKind.CLIENT || failure.kind == ErrorKind.ENDPOINT_REJECTED) {
                         lastHttpStatus = call.status
-                        log("请求被上游拒绝（${currentRoute.providerId}/${account.nickname}）：${failure.message}")
+                        val rejectedLog =
+                            if (failure.kind == ErrorKind.ENDPOINT_REJECTED) "请求被上游端点拒绝" else "请求被上游拒绝"
+                        log("$rejectedLog（${currentRoute.providerId}/${account.nickname}）：${failure.message}")
                         if (engine.verboseLogging()) engine.logVerbose("返回原文", call.errorBody)
                         recordCall(
                             newCompletionId(), currentRoute.providerId, requestedModel, account.uid, account.nickname,
@@ -786,7 +788,8 @@ class GatewayHttpServer(
                     }
                     call.close()
 
-                    // 错误决策：客户端不可重试错误（400/审核）立即中断返回客户端，不重试不换家
+                    // 错误决策：客户端不可重试错误（400/审核）与端点级拒绝（403 access_rejected）立即中断返回客户端，
+                    // 不重试、不换家、不冷却、不计熔断
                     val decision = dev.aigw.core.failover.ClassifiedError(
                         statusCode = call.status,
                         errorCode = error.kind.name,

@@ -352,6 +352,7 @@ private fun appearanceMeta(state: AppUiState): String {
     }
     val style = when (state.uiStyle) {
         dev.aigw.app.ui.theme.UiStyle.Miuix -> "Miuix"
+        dev.aigw.app.ui.theme.UiStyle.Md3 -> "Material 3"
         dev.aigw.app.ui.theme.UiStyle.Default -> "默认"
     }
     return style + " · " + mode

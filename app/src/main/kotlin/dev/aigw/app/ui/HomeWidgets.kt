@@ -580,14 +580,18 @@ internal fun HomeMetricsWidget(state: AppUiState, modifier: Modifier = Modifier)
 
 @Composable
 private fun Tile(modifier: Modifier, label: String, content: @Composable ColumnScope.() -> Unit) {
-    val miuix = LocalUiStyle.current == UiStyle.Miuix
+    val style = LocalUiStyle.current
+    val miuix = style == UiStyle.Miuix
+    val md3 = style == UiStyle.Md3
     Column(
         modifier = modifier
             .height(112.dp)
             .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(
+                if (md3) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface,
+            )
             .then(
-                if (miuix) {
+                if (miuix || md3) {
                     Modifier
                 } else {
                     Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
@@ -598,8 +602,8 @@ private fun Tile(modifier: Modifier, label: String, content: @Composable ColumnS
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 0.8.sp,
+            style = if (md3) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
+            letterSpacing = if (md3) 0.sp else 0.8.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )

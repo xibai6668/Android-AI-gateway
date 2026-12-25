@@ -136,17 +136,25 @@
 | `ui/ResilienceScreen.kt` | 并发与容错设置页：并发闸门参数、重试退避、熔断器（每个对话框一个参数组） |
 | `ui/LogsScreen.kt` | 记录页：调用记录（详情可展开全文、大文本折叠）+ 请求日志（级别过滤/清空/容量设置在标签旁） |
 | `ui/Motion.kt` | 全局动效参数与Modifier |
-| `ui/theme/Theme.kt` | 主题入口 `AiGatewayTheme`：明暗模式、动态取色、界面风格分流 |
-| `ui/theme/Appearance.kt` | 外观令牌：`ThemeMode`、`UiStyle`、`AppColors`、`LocalAppColors`、`LocalUiStyle` |
-| `ui/theme/MiuixStyle.kt` | Miuix（HyperOS）风格：把 miuix 组件库配色/形状映射成 Material3 令牌 |
+| `ui/theme/Theme.kt` | 主题入口 `AiGatewayTheme`：明暗模式、动态取色、界面风格分流（Default / Miuix / Md3） |
+| `ui/theme/Appearance.kt` | 外观令牌：`ThemeMode`、`UiStyle`、`AppColors`、`LocalAppColors`、`LocalUiStyle`，以及 `Md3Contrast` / `MiuixPaletteStyle` / `MiuixColorSpec` |
+| `ui/theme/MiuixStyle.kt` | Miuix（HyperOS）风格：把 miuix 组件库配色/形状映射成 Material3 令牌；自定义走 `ThemeController` Monet 模式 |
+| `ui/theme/Md3Style.kt` | MD3 风格：按官方色彩体系（源色→色调调色板→颜色角色）与官方圆角刻度生成 Material3 令牌 |
 
-**界面风格（`UiStyle`）**：主题设置页可切「默认」（自建黑金编辑排版）与「Miuix」（小米 HyperOS）。
-两套风格共用全部页面与公共组件，差异只在主题令牌与 `ui/Components.kt` 里的分流：
+**界面风格（`UiStyle`）**：主题设置页可切「默认」（自建黑金编辑排版）、「Miuix」（小米 HyperOS）与「Material 3」。
+三套风格共用全部页面与公共组件，差异只在主题令牌与 `ui/Components.kt` 里的分流：
 `AiGatewayTheme` 在 Miuix 下额外包一层 `top.yukonga.miuix.kmp.theme.MiuixTheme`，并把 HyperOS 配色同时映射成
 Material3 `ColorScheme`（页面取浅灰 `surface`、卡片取白色 `surfaceContainer`），因此四百多处现有 `colorScheme.xxx`
-不用改就跟着换色。Miuix 下强调色固定 HyperOS 蓝（忽略自定义金色与动态取色），
-`PageScaffold` 页头去掉金色下划线、`SectionCard` 换成无描边分组卡、`AppSwitch` 换成胶囊开关、
-底栏换成 miuix `NavigationBar`，悬浮玻璃栏只属于默认风格。新增页面只需用公共组件，两套风格自动都成立。
+不用改就跟着换色；在 MD3 下直接用官方 material-color-utilities 由源色生成 26 个颜色角色（Tonal Spot 变体），
+形状用官方圆角刻度（extraSmall 4 / small 8 / medium 12 / large 16 / extraLarge 28dp），卡片取 `surfaceContainerHighest`。
+`PageScaffold` 页头在 Miuix/MD3 下去掉金色下划线，`SectionCard` 换成各自的无描边卡片，
+`AppSwitch` 在 Miuix 下换成胶囊开关，底栏换成 miuix `NavigationBar` / Material3 `NavigationBar`，
+悬浮玻璃栏只属于默认风格。新增页面只需用公共组件，三套风格自动都成立。
+
+**两风格的自定义设置（按各自官方设计文档）**：
+- MD3：源色（seed，默认 M3 基线紫 `#6750A4`）、对比度档位（官方 contrast level：标准 / 中 / 高）、动态取色（与默认风格共用开关）。
+- Miuix：主题色（默认 HyperOS 蓝 `#3482FF`）、色板风格（官方 Material 色板变体）、色彩规格（2021 / 2025）、跟随系统壁纸取色。
+- 默认值即两套风格的官方默认观感（不改走组件库自带配色 / M3 基线）；自定义项落在 `settings/appearance.*`，随「恢复默认外观」一并清掉。
 
 #### 模型目录流式加载（UI 交接要点）
 
@@ -183,7 +191,7 @@ clientkey/usage|window|cycle/...   # 密钥用量台账与限额窗口
 settings/provider/<id>.json        # 供应商设置（含 region 等 option）
 settings/proxy.json                # 代理配置（多套）与分流白名单
 settings/custom.json               # 自定义供应商配置
-settings/appearance.*              # 外观：明暗模式、动态取色、底色/金色 Hex、悬浮底栏、界面风格（uiStyle）
+settings/appearance.*              # 外观：明暗模式、动态取色、底色/金色 Hex、悬浮底栏、界面风格（uiStyle）、MD3 源色/对比度、Miuix 主题色/色板风格/色彩规格/跟随壁纸
 call/...                           # 调用日志
 ```
 
@@ -293,6 +301,14 @@ Google 对同一个 refresh_token 的高频 token 换新有风控。0.1.53~0.1.5
 - ⚠️ **agent host 分区域且与 OAuth host 不同**：国内 agent `trae-api-cn.mchost.guru`、额度 `api.trae.cn`、鉴权 `api.trae.com.cn`；国际 agent `trae-api-sg.mchost.guru`、额度 `ug-normal.trae.ai`、鉴权 `api.trae.ai`。国际版把 agent host 写成 `api.trae.ai` 会让对话与模型目录全部 **404**（该域上 `/api/agent/v3/llm_utils_chat`、`/api/ide/v1/get_detail_param` 都不存在）。额度接口版本段也不同：国内 v2、国际 v1。
 - `content` 必须是 `[{type:"text",text}]` 数组；`tools[].function.parameters` 必须是 JSON 字符串；`tool_choice` 只认字符串；assistant 的 `tool_calls[].function` 要改名 `function_call`。
 - 流内 `notify_usage.ide_credits` 是真实积分消耗，需回写账号池。
+- ⚠️ **`llm_utils_chat` 自 2026-12-21 起可能被端点级拒绝**：HTTP 403 JSON `{"code":4011,"message":"access_rejected [U002]"}`。
+  这不是账号问题、不是限流、不是凭证失效；分类为 `ErrorKind.ENDPOINT_REJECTED`（502 `upstream_endpoint_rejected`），
+  网关快速失败：不冷却账号、不计熔断、不换号、不刷 token。判据见 `TraeErrors.isEndpointRejected`（403 + JSON + `access_rejected`，不匹配裸 4011 / 429）。
+- 对话默认走官方桌面客户端的 `POST /api/agent/v3/create_agent_task`（`TraeChatTransport.AUTO`：CN + 无图 + 有密钥），
+  AES-256-GCM 加密体 + `TraeClient/TTNet` 3.4.38 头；失败属于 4011/access_rejected 类时回退 `llm_utils_chat`。
+  根密钥在 `TraeAgentTaskKey`（掩码存放，来源见 THIRD-PARTY-NOTICES），`ProviderBootstrap` 注入。
+  同一 `session_id` 最多 3 轮，第 4 轮上游回流 `4000105`；收到且未产出时换新 session 同账号重发一次。
+  未实现：Max 模式 6 字段、图片上传三步链路（含图请求仍走 `llm_utils_chat`）、Global 仍走 `llm_utils_chat`。
 
 ### 讯飞 Loomy
 - **鉴权失败是 HTTP 200 + 业务码**（JSON 里 code 字段），不是 4xx。不做业务码判定会把错误 JSON 当正常回复透传。

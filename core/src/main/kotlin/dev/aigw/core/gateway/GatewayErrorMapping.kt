@@ -17,6 +17,7 @@ object GatewayErrorMapping {
     /** 同票数时的优先级：越靠前越「该先告诉用户」。 */
     private val severity = listOf(
         ErrorKind.SESSION_DEAD,
+        ErrorKind.ENDPOINT_REJECTED,
         ErrorKind.QUOTA,
         ErrorKind.SOFT_RATE,
         ErrorKind.SERVER,
@@ -62,6 +63,8 @@ object GatewayErrorMapping {
                 GatewayFailure(429, "model_unavailable", "该模型在所有候选账号上都不可用")
             ErrorKind.CLIENT ->
                 GatewayFailure(400, "invalid_request", "上游拒绝了该请求：参数或内容不合规")
+            ErrorKind.ENDPOINT_REJECTED ->
+                GatewayFailure(502, "upstream_endpoint_rejected", "上游端点拒绝了本客户端（不是账号问题，换号或重新登录无效）")
             null ->
                 GatewayFailure(503, "all_providers_failed", "所有候选供应商均不可用")
         }

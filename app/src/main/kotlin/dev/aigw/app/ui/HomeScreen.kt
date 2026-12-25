@@ -266,7 +266,8 @@ private fun GatewayStatusCard(
                         when {
                             state.running ->
                                 Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
-                            LocalUiStyle.current == UiStyle.Miuix ->
+                            // Miuix / MD3 的强调色跟随各自主题的 primary；黑金那套用黑底反白
+                            LocalUiStyle.current != UiStyle.Default ->
                                 Modifier.background(MaterialTheme.colorScheme.primary)
                             else -> Modifier.background(MaterialTheme.colorScheme.onSurface)
                         },
@@ -280,7 +281,7 @@ private fun GatewayStatusCard(
                     fontWeight = FontWeight.SemiBold,
                     color = when {
                         state.running -> MaterialTheme.colorScheme.onSurface
-                        LocalUiStyle.current == UiStyle.Miuix -> MaterialTheme.colorScheme.onPrimary
+                        LocalUiStyle.current != UiStyle.Default -> MaterialTheme.colorScheme.onPrimary
                         else -> MaterialTheme.colorScheme.surface
                     },
                 )
@@ -325,7 +326,7 @@ private fun AddressRow(label: String, value: String, onCopy: () -> Unit) {
             modifier = Modifier
                 .clip(MaterialTheme.shapes.extraSmall)
                 .background(
-                    if (LocalUiStyle.current == UiStyle.Miuix) {
+                    if (LocalUiStyle.current != UiStyle.Default) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -337,7 +338,7 @@ private fun AddressRow(label: String, value: String, onCopy: () -> Unit) {
             Text(
                 "复制",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (LocalUiStyle.current == UiStyle.Miuix) {
+                color = if (LocalUiStyle.current != UiStyle.Default) {
                     MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.surface
@@ -397,9 +398,9 @@ private fun ActionButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
-    // HyperOS 的主按钮是蓝色填充；黑金那套用黑底反白
-    val miuix = LocalUiStyle.current == UiStyle.Miuix
-    val fill = if (miuix) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    // Miuix / MD3 的主按钮跟随各自主题的 primary；黑金那套用黑底反白
+    val accent = LocalUiStyle.current != UiStyle.Default
+    val fill = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
             .clip(shape)
@@ -419,7 +420,7 @@ private fun ActionButton(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = when {
-                primary && miuix -> MaterialTheme.colorScheme.onPrimary
+                primary && accent -> MaterialTheme.colorScheme.onPrimary
                 primary -> MaterialTheme.colorScheme.surface
                 else -> MaterialTheme.colorScheme.onSurface
             },

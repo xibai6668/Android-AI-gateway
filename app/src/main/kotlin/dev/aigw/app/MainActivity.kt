@@ -153,6 +153,12 @@ class MainActivity : ComponentActivity() {
                 appColors = AppColors(state.goldStart, state.goldEnd),
                 backgroundOverride = state.backgroundOverride,
                 uiStyle = state.uiStyle,
+                md3Seed = state.md3Seed,
+                md3Contrast = state.md3Contrast,
+                miuixKeyColor = state.miuixKeyColor,
+                miuixPaletteStyle = state.miuixPaletteStyle,
+                miuixColorSpec = state.miuixColorSpec,
+                miuixDynamicColor = state.miuixDynamicColor,
             ) {
                 AppRoot(vm, state)
             }
@@ -234,9 +240,10 @@ private fun AppRoot(viewModel: AppViewModel, state: AppUiState) {
         }
     }
 
-    // Miuix 风格自带 HyperOS 底栏，不再叠加悬浮玻璃栏（那套是为黑金风格做的）
+    // Miuix / MD3 各自有官方底栏，不再叠加悬浮玻璃栏（那套是为黑金风格做的）
     val miuix = state.uiStyle == UiStyle.Miuix
-    val floatingNav = state.floatingNavBar && !miuix
+    val md3 = state.uiStyle == UiStyle.Md3
+    val floatingNav = state.floatingNavBar && state.uiStyle == UiStyle.Default
     CompositionLocalProvider(LocalBottomContentPadding provides if (floatingNav) 78.dp else 0.dp) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -253,6 +260,12 @@ private fun AppRoot(viewModel: AppViewModel, state: AppUiState) {
                 })
             } else if (miuix) {
                 MiuixNavBar(tab, subPage, onSelect = { item ->
+                    subPage = null
+                    tab = item
+                    if (item == Tab.Models) viewModel.ensureModelsLoaded()
+                })
+            } else if (md3) {
+                Md3NavBar(tab, subPage, onSelect = { item ->
                     subPage = null
                     tab = item
                     if (item == Tab.Models) viewModel.ensureModelsLoaded()
@@ -499,6 +512,33 @@ private fun MiuixNavBar(tab: Tab, subPage: SubPage?, onSelect: (Tab) -> Unit) {
                 colors = NavigationBarDefaults.navigationBarItemColors(
                     unselectedContentColor = unselected,
                     selectedContentColor = primary,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * MD3 风格的底栏：按 Material 3 Navigation Bar 官方令牌渲染。
+ *
+ * 容器取 surfaceContainer，选中项用 secondaryContainer 指示器 + onSecondaryContainer 图标 +
+onSurface 文字，未选中为 onSurfaceVariant（均为 M3 默认色）。
+ */
+@Composable
+private fun Md3NavBar(tab: Tab, subPage: SubPage?, onSelect: (Tab) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Tab.entries.forEach { item ->
+            NavigationBarItem(
+                selected = subPage == null && tab == item,
+                onClick = { onSelect(item) },
+                icon = { Icon(item.icon, contentDescription = item.label) },
+                label = { Text(item.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             )
         }

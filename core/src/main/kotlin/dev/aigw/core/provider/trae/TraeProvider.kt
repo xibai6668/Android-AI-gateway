@@ -42,6 +42,14 @@ class TraeProvider(
     private val defaultModel: () -> String,
     private val hooks: ProviderHooks = ProviderHooks(),
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    /**
+     * `create_agent_task` 的 AES-256-GCM 根密钥（32 字节），**由使用者自行提供**。
+     * 缺省为 null：该通道不可用，AUTO 模式下退回 `llm_utils_chat`。
+     */
+    private val agentTaskKey: (() -> ByteArray?)? = null,
+    private val chatTransport: TraeChatTransport = TraeChatTransport.AUTO,
+    /** 区域 → agent host；缺省用 [TraeRegion.agentHost]，仅供测试指向本地 stub。 */
+    private val agentHost: (TraeRegion) -> String = { it.agentHost },
 ) : Provider, WebLoginSupport, dev.aigw.core.provider.RegionAwareSupport {
 
     override val id: String = ID
@@ -58,8 +66,17 @@ class TraeProvider(
     private val checkinClients = ConcurrentHashMap<TraeRegion, TraeCheckinClient>()
     private val catalogs = ConcurrentHashMap<TraeRegion, TraeModelCatalog>()
 
-    private fun chatClient(region: TraeRegion): TraeChatClient =
-        chatClients.computeIfAbsent(region) { TraeChatClient(version(), region.agentHost) }
+    private fun chatClient(region: TraeRegion): TraeChatClient = chatClients.computeIfAbsent(region) {
+        TraeChatClient(
+            version = version(),
+            host = agentHost(region),
+            agentTaskKey = { agentTaskKey?.invoke() },
+            clock = { nowMillis() / 1000 },
+        )
+    }
+
+    /** `create_agent_task` 会话号轮换（同一 session_id 最多 3 轮）。 */
+    private val agentTaskSessions = TraeAgentTask.Sessions()
 
     // TraeAuthClient 读取账号自身的 apiHost，不按区域分实例
     private val authClientSingleton: TraeAuthClient get() = authClients.computeIfAbsent(TraeRegion.CN) { TraeAuthClient(version()) }
@@ -166,8 +183,45 @@ class TraeProvider(
     override fun openChat(account: ProviderAccount, openAiBody: String): ChatCall {
         val trae = parseOrNull(account) ?: return FailedChatCall(401, "账号凭证无法解析")
         val model = resolveModel(requestedModelOf(openAiBody))
+        val region = regionOfAccount(account)
+        val client = chatClient(region)
+        val prefersAgentTask = region == TraeRegion.CN &&
+            !TraeAgentTask.containsImage(openAiBody) &&
+            client.agentTaskAvailable()
+
+        fun legacy(): ChatCall = openLegacy(trae, openAiBody, model, client)
+        fun agentTask(): ChatCall = openAgentTask(trae, openAiBody, model, client)
+
+        when (chatTransport) {
+            TraeChatTransport.LEGACY -> return legacy()
+            TraeChatTransport.AGENT_TASK -> return agentTask()
+            TraeChatTransport.AUTO -> {
+                // CN 且无图片的请求优先走 create_agent_task；它失败且属于 4011/access_rejected 类时
+                // 回退 llm_utils_chat。Global 与含图请求保持 llm_utils_chat。
+                if (prefersAgentTask) {
+                    val first = agentTask()
+                    if (isEndpointRejectedCall(first)) {
+                        first.close()
+                        return legacy()
+                    }
+                    return first
+                }
+                return legacy()
+            }
+        }
+    }
+
+    /** 这一通道的失败是否属于 4011 / `access_rejected` 类（决定 AUTO 下是否回退另一通道）。 */
+    private fun isEndpointRejectedCall(call: ChatCall): Boolean = when (call) {
+        is StreamFailureChatCall -> call.failure.kind == ErrorKind.ENDPOINT_REJECTED
+        is FailedChatCall -> call.status >= 400 && TraeErrors.isEndpointRejected(call.status, call.errorBody)
+        else -> false
+    }
+
+    /** 现有 `llm_utils_chat` 明文通道。 */
+    private fun openLegacy(trae: TraeAccount, openAiBody: String, model: String, client: TraeChatClient): ChatCall {
         val call = try {
-            chatClient(regionOfAccount(account)).openStream(trae, openAiBody)
+            client.openStream(trae, openAiBody)
         } catch (e: TraeHttpException) {
             return FailedChatCall(e.status, e.body)
         }
@@ -214,6 +268,127 @@ class TraeProvider(
             )
         }
         return AggregatedChatCall(200, aggregator.build().toString())
+    }
+
+    /**
+     * `create_agent_task` 通道：AES-256-GCM 加密请求体 + 桌面客户端形态头。
+     *
+     * 流程：按 conversation 取稳定 session_id（每 3 轮轮换）→ 加密发送 → 预读缓冲；
+     * 收到 `4000105` 且尚未产出任何内容时，同账号换新 session_id 重发一次（最多一次）。
+     */
+    private fun openAgentTask(
+        trae: TraeAccount,
+        openAiBody: String,
+        model: String,
+        client: TraeChatClient,
+    ): ChatCall {
+        if (!client.agentTaskAvailable()) {
+            return FailedChatCall(400, "未配置 create_agent_task 密钥（需 32 字节根密钥，由使用者自行提供）")
+        }
+        val conversationId = TraeAgentTask.conversationIdOf(openAiBody)
+        val declared = TraeAgentTask.declaredToolNames(openAiBody)
+        val streaming = isStreamingBody(openAiBody)
+        var sessionId = agentTaskSessions.allocate(conversationId)
+        var sessionRetried = false
+        while (true) {
+            val plain = TraeAgentTask.buildRequest(
+                openAiBody = openAiBody,
+                account = trae,
+                model = model,
+                sessionId = sessionId,
+                conversationId = conversationId,
+                nowMillis = nowMillis(),
+            ) ?: return FailedChatCall(400, "请求体无法转换为 create_agent_task")
+            val call = try {
+                client.openAgentTaskStream(trae, plain.toString())
+            } catch (e: Exception) {
+                return FailedChatCall(0, e.message ?: "连接上游失败")
+            }
+            val stream = call.stream
+            if (call.status == 0 || call.status >= 400 || stream == null) {
+                val raw = call.errorBody
+                val status = call.status
+                call.close()
+                return FailedChatCall(status, raw)
+            }
+
+            val reader = stream.bufferedReader(Charsets.UTF_8)
+            val parser = AgentTaskSseParser()
+            val translator = AgentTaskTranslator(newCompletionId(), model, declared)
+            var preFailure: Pair<Long, String>? = null
+            val preChunks = ArrayList<String>()
+            try {
+                while (true) {
+                    val line = reader.readLine()
+                    val event = if (line == null) parser.flush() else parser.feed(line)
+                    if (event == null) {
+                        if (line == null) break
+                        continue
+                    }
+                    val error = event.failureOrNull()
+                    if (error != null) {
+                        if (translator.hasVisibleContent) {
+                            // 已产出内容后遇到错误：不再重放，把错误帧交给客户端
+                            preChunks.addAll(translator.accept(event))
+                            break
+                        }
+                        preFailure = error
+                        break
+                    }
+                    preChunks.addAll(translator.accept(event))
+                    if (translator.hasVisibleContent || translator.isDone) break
+                }
+            } catch (e: Exception) {
+                call.close()
+                return FailedChatCall(200, e.message ?: "读取上游流失败")
+            }
+
+            val failure = preFailure
+            if (failure != null) {
+                val (code, message) = failure
+                if (code == TraeAgentTask.SESSION_EXHAUSTED_CODE && !sessionRetried && !translator.hasVisibleContent) {
+                    // 4000105（missing history count exceeded）且尚未产出内容：同账号换新 session 重发一次
+                    call.close()
+                    sessionRetried = true
+                    sessionId = agentTaskSessions.forceNext(conversationId)
+                    continue
+                }
+                // 尚未产出内容就报错：交上层分类（可触发通道回退/换号），不把半截流交给客户端
+                call.close()
+                val kind = errorKindOf(code, message)
+                return StreamFailureChatCall(200, UpstreamError(kind, agentTaskErrorMessage(kind, message), code))
+            }
+
+            if (streaming) {
+                val pump = AgentTaskTailPump(parser, translator)
+                val transformed = BufferedLineStream(
+                    reader = reader,
+                    transform = { line -> pump.transform(line) },
+                    onFinish = { pump.onFinish() },
+                    initial = preChunks,
+                )
+                return StreamingChatCall(call.status, transformed) { call.close() }
+            }
+
+            val tail = AgentTaskTailPump(parser, translator)
+            val chunks = StringBuilder()
+            preChunks.forEach { chunks.append(it) }
+            try {
+                chunks.append(tail.drainRest(reader).joinToString(""))
+            } catch (e: Exception) {
+                return FailedChatCall(200, e.message ?: "读取上游流失败")
+            } finally {
+                call.close()
+            }
+            val tailFailure = tail.failure
+            if (tailFailure != null) {
+                val (code, message) = tailFailure
+                val kind = errorKindOf(code, message)
+                return StreamFailureChatCall(200, UpstreamError(kind, agentTaskErrorMessage(kind, message), code))
+            }
+            val aggregated = aggregateAgentTaskSse(chunks.toString(), model)
+            return AggregatedChatCall(200, aggregated)
+        }
     }
 
     override fun refreshAccount(account: ProviderAccount, skewSeconds: Long): ProviderAccount? {
@@ -530,6 +705,7 @@ internal fun TraeErrorKind.toErrorKind(): ErrorKind = when (this) {
     TraeErrorKind.MODEL_LIMIT -> ErrorKind.MODEL_LIMIT
     TraeErrorKind.PLAN_LIMIT -> ErrorKind.QUOTA
     TraeErrorKind.SOFT_RATE -> ErrorKind.SOFT_RATE
+    TraeErrorKind.ENDPOINT_REJECTED -> ErrorKind.ENDPOINT_REJECTED
     TraeErrorKind.NOT_FOUND -> ErrorKind.NOT_FOUND
     TraeErrorKind.SESSION_DEAD -> ErrorKind.SESSION_DEAD
     TraeErrorKind.SERVER -> ErrorKind.SERVER

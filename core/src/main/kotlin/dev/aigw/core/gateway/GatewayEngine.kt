@@ -2112,7 +2112,12 @@ class GatewayEngine(
             if (call.status in 200..299 && call.failure == null) {
                 return ProbeResult((System.currentTimeMillis() - start).coerceAtLeast(1L), "")
             }
-            val reason = call.failure?.message ?: call.errorBody.ifEmpty { "HTTP ${call.status}" }
+            // 用上游统一的错误分类文案：如 Trae 端点级拒绝要告诉用户「不是账号/限流问题」，
+            // 而不是把原始 JSON 报文当提示弹出去
+            val classified = if (call.status >= 400) provider.classify(call.status, call.errorBody) else null
+            val reason = call.failure?.message
+                ?: classified?.message?.takeIf { it.isNotBlank() }
+                ?: call.errorBody.ifEmpty { "HTTP ${call.status}" }
             logWarn("探测 $providerId/$resolvedModel 失败（HTTP ${call.status}）：${reason.take(300)}")
             return ProbeResult(-1L, "HTTP ${call.status}：${reason.take(300)}")
         } finally {

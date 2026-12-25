@@ -167,7 +167,7 @@ fun AppearanceThemeScreen(state: AppUiState, viewModel: AppViewModel, onBack: ()
 
 /** 配色预设胶囊：色点 + 名称；选中时金色描边 + 浅金底。 */
 @Composable
-private fun PresetChip(label: String, dotColor: Color, selected: Boolean, onClick: () -> Unit) {
+internal fun PresetChip(label: String, dotColor: Color, selected: Boolean, onClick: () -> Unit) {
     val gold = LocalAppColors.current.goldStart
     val goldText = LocalAppColors.current.goldText
     Row(
@@ -193,7 +193,7 @@ private fun PresetChip(label: String, dotColor: Color, selected: Boolean, onClic
 
 /** 等宽 HEX 输入框：满 6 位合法即提交；可选色彩示意块与「清除」入口。 */
 @Composable
-private fun HexField(
+internal fun HexField(
     value: String,
     label: String,
     onCommit: (String) -> Unit,

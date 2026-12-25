@@ -25,6 +25,9 @@ data class ClassifiedError(
             FailoverDecision.ABORT_IMMEDIATELY
         statusCode == 422 || errorCode == "content_policy_violation" ->
             FailoverDecision.ABORT_IMMEDIATELY
+        // 端点级拒绝（如 Trae 403 access_rejected）：换号换设备重登都无效，快速失败
+        // （必须排在 403 分支之前：否则会被当成鉴权失效去换号）
+        errorCode == "ENDPOINT_REJECTED" -> FailoverDecision.ABORT_IMMEDIATELY
 
         // 鉴权失败、欠费封禁、凭证失效：当前供应商彻底无解，立即换下家
         statusCode in listOf(401, 403) || errorCode in listOf("account_deactivated", "insufficient_quota", "SESSION_DEAD") ->

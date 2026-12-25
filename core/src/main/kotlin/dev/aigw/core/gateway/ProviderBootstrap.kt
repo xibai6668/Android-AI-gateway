@@ -6,6 +6,7 @@ import dev.aigw.core.provider.chatgpt.ChatGPTProvider
 import dev.aigw.core.provider.codebuddy.CodeBuddyProvider
 import dev.aigw.core.provider.loomy.LoomyProvider
 import dev.aigw.core.provider.raccoon.RaccoonProvider
+import dev.aigw.core.provider.trae.TraeAgentTaskKey
 import dev.aigw.core.provider.trae.TraeConstants
 import dev.aigw.core.provider.trae.TraeProvider
 import dev.aigw.core.provider.trae.TraeVersion
@@ -34,6 +35,7 @@ internal fun registerBuiltinProviders(engine: GatewayEngine) {
             },
             hooks = engine.hooks,
             nowMillis = { engine.now() },
+            agentTaskKey = { TraeAgentTaskKey.rootKey },
         ),
     )
 
