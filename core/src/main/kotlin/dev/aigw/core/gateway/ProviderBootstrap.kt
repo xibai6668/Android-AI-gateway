@@ -7,7 +7,6 @@ import dev.aigw.core.provider.codebuddy.CodeBuddyProvider
 import dev.aigw.core.provider.loomy.LoomyProvider
 import dev.aigw.core.provider.raccoon.RaccoonProvider
 import dev.aigw.core.provider.trae.TraeAgentTaskKey
-import dev.aigw.core.provider.trae.TraeConstants
 import dev.aigw.core.provider.trae.TraeProvider
 import dev.aigw.core.provider.trae.TraeVersion
 
@@ -29,10 +28,6 @@ internal fun registerBuiltinProviders(engine: GatewayEngine) {
                     ideVersionCode = settings.option("ideVersionCode", "20260811"),
                 )
             },
-            defaultModel = {
-                engine.providerSettings(TraeProvider.ID).defaultModel
-                    .ifEmpty { TraeConstants.DEFAULT_CONFIG_NAME }
-            },
             hooks = engine.hooks,
             nowMillis = { engine.now() },
             agentTaskKey = { TraeAgentTaskKey.rootKey },
@@ -41,7 +36,6 @@ internal fun registerBuiltinProviders(engine: GatewayEngine) {
 
     registry.register(
         LoomyProvider(
-            defaultModel = { engine.providerSettings(LoomyProvider.ID).defaultModel },
             nowMillis = { engine.now() },
             hooks = engine.hooks,
         ),

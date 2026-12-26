@@ -44,7 +44,6 @@ import java.util.Base64
  * **HTTP 200 + 业务码**（不是 4xx），必须按业务码判定，否则会把错误 JSON 当正常响应透传。
  */
 class LoomyProvider(
-    private val defaultModel: () -> String,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val pointsClient: LoomyPointsClient = LoomyPointsClient(),
     private val taskClient: LoomyTaskClient = LoomyTaskClient(),
@@ -91,7 +90,8 @@ class LoomyProvider(
 
     override fun resolveModel(requested: String): String {
         val model = requested.trim()
-        if (model.isEmpty() || model == "auto") return defaultModel()
+        // 不设「供应商默认模型」：未指定或 auto 时取模型目录首项（最近一次成功拉到的清单）。
+        if (model.isEmpty() || model == "auto") return catalog.firstModelId()
         // 去掉 `provider/model` 里的 provider 前缀
         return model.substringAfter('/').trim().ifEmpty { model }
     }

@@ -119,8 +119,6 @@ data class GatewaySettings(
 /** 单个供应商的设置。 */
 data class ProviderSettings(
     val enabled: Boolean = true,
-    /** 该供应商的默认模型（模型名不带 `provider/` 前缀时用）。 */
-    val defaultModel: String = "",
     /** 供应商私有设置（如 Trae 的客户端版本号），key/value 由各自 UI 组件维护。 */
     val options: Map<String, String> = emptyMap(),
 ) {
@@ -129,7 +127,6 @@ data class ProviderSettings(
 
     fun toJson(): JsonObject = JsonObject().apply {
         addProperty("enabled", enabled)
-        addProperty("defaultModel", defaultModel)
         val opts = JsonObject()
         for ((key, value) in options) opts.addProperty(key, value)
         add("options", opts)
@@ -146,7 +143,6 @@ data class ProviderSettings(
             }
             return ProviderSettings(
                 enabled = obj.get("enabled")?.asBoolean ?: true,
-                defaultModel = obj.get("defaultModel")?.asString.orEmpty(),
                 options = options,
             )
         }
@@ -221,8 +217,16 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.write(GatewaySettings.STORE_KEY, settings.toJson().toString())
     }
 
-    fun loadProvider(id: String): ProviderSettings =
-        ProviderSettings.fromJson(store.read(providerKey(id)))
+    fun loadProvider(id: String): ProviderSettings {
+        val raw = store.read(providerKey(id))
+        val settings = ProviderSettings.fromJson(raw)
+        // 旧版本存的「默认模型」字段已废除：读完发现残留就重写一次把字段清掉，
+        // 否则字段会永远留在加密存储里、每次读还带着它。
+        if (raw != null && raw.contains(LEGACY_DEFAULT_MODEL_KEY)) {
+            store.write(providerKey(id), settings.toJson().toString())
+        }
+        return settings
+    }
 
     fun saveProvider(id: String, settings: ProviderSettings) {
         store.write(providerKey(id), settings.toJson().toString())
@@ -245,6 +249,7 @@ class SettingsRepository(private val store: KeyValueStore) {
 
     private companion object {
         const val CUSTOM_KEY = "settings/custom.json"
+        const val LEGACY_DEFAULT_MODEL_KEY = "\"defaultModel\""
     }
 }
 

@@ -28,7 +28,6 @@ class TraeRegionTest {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),
             version = { TraeVersion() },
-            defaultModel = { "glm-5.2" },
         )
 
         assertEquals(TraeRegion.INTL.id, provider.regionOf(accountWith(apiHost = "https://api.trae.ai")))
@@ -49,7 +48,6 @@ class TraeRegionTest {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),
             version = { TraeVersion() },
-            defaultModel = { "glm-5.2" },
         )
 
         val hosts = provider.hosts()
@@ -64,7 +62,6 @@ class TraeRegionTest {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),
             version = { TraeVersion() },
-            defaultModel = { "glm-5.2" },
         )
 
         val cn = provider.hosts(TraeRegion.CN.id)
@@ -114,7 +111,6 @@ class TraeRegionTest {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),
             version = { TraeVersion() },
-            defaultModel = { "glm-5.2" },
         )
         val ticket = provider.beginWebLogin("http://127.0.0.1:51120/authorize", TraeRegion.INTL.id)
         assertEquals(true, ticket.loginUrl.startsWith(TraeRegion.INTL.consoleHost))
@@ -129,7 +125,6 @@ class TraeRegionTest {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),
             version = { TraeVersion() },
-            defaultModel = { "glm-5.2" },
         )
         // 进程被杀、pending 丢失的兼容路径：只能靠回调参数
         assertEquals(

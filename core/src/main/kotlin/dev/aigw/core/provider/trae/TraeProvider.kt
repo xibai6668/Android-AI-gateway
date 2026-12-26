@@ -39,7 +39,6 @@ import java.util.concurrent.ConcurrentHashMap
 class TraeProvider(
     private val store: KeyValueStore,
     private val version: () -> TraeVersion,
-    private val defaultModel: () -> String,
     private val hooks: ProviderHooks = ProviderHooks(),
     private val nowMillis: () -> Long = System::currentTimeMillis,
     /**
@@ -152,7 +151,7 @@ class TraeProvider(
 
     override fun resolveModel(requested: String): String {
         val model = requested.trim()
-        if (model.isEmpty() || model == "auto") return defaultModel()
+        if (model.isEmpty() || model == "auto") return TraeConstants.DEFAULT_CONFIG_NAME
         // 去掉 `xxx__dev` 这类内部后缀；查不到目录就原样交给上游判定
         return model.substringBefore("__")
     }

@@ -40,6 +40,13 @@ class LoomyModelCatalog(
     }
 
     /**
+     * 模型目录首项（当前请求未指定 model / 写了 `auto` 时的兑底）。
+     *
+     * 只读内存缓存，不发请求也不会把空目录当成「确认无模型」：它只是「最近一次成功拉到的首项」。
+     */
+    fun firstModelId(): String = cached?.firstOrNull()?.id.orEmpty()
+
+    /**
      * 取模型列表。
      *
      * [session] 为空（没有可用账号）时返回空列表，不发请求，也不算失败——

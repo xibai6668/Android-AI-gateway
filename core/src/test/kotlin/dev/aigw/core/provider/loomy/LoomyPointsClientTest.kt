@@ -37,7 +37,7 @@ class LoomyPointsClientTest {
     }
 
     private fun provider(apiBase: String): LoomyProvider =
-        LoomyProvider(defaultModel = { "x1" }, pointsClient = LoomyPointsClient(apiBase))
+        LoomyProvider(pointsClient = LoomyPointsClient(apiBase))
 
     private fun account(): ProviderAccount = ProviderAccount(
         providerId = LoomyProvider.ID,

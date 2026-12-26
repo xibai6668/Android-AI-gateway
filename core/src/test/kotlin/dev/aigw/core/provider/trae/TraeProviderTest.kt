@@ -15,7 +15,6 @@ class TraeProviderTest {
     private fun provider(store: InMemoryKeyValueStore = InMemoryKeyValueStore()) = TraeProvider(
         store = store,
         version = { TraeVersion() },
-        defaultModel = { "glm-5.2" },
     )
 
     private fun traeAccount(

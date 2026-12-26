@@ -35,7 +35,6 @@ class LoomyTaskTest {
     )
 
     private fun provider(base: String) = LoomyProvider(
-        defaultModel = { "x1" },
         taskClient = LoomyTaskClient(base),
     )
 

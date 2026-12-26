@@ -393,7 +393,6 @@ class TraeAgentTaskTest {
     ): TraeProvider = TraeProvider(
         store = InMemoryKeyValueStore(),
         version = { TraeVersion() },
-        defaultModel = { "glm-5.2" },
         agentTaskKey = { key },
         chatTransport = transport,
         agentHost = { baseUrl },
@@ -595,7 +594,6 @@ class TraeAgentTaskTest {
             val p = TraeProvider(
                 store = InMemoryKeyValueStore(),
                 version = { TraeVersion() },
-                defaultModel = { "glm-5.2" },
                 agentTaskKey = null,
                 chatTransport = TraeChatTransport.AGENT_TASK,
                 agentHost = { stub.baseUrl },

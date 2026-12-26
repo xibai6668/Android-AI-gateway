@@ -194,7 +194,7 @@ settings/routing_groups.json       # 路由组与规则
 settings/model_pricing.json        # 模型价格表
 settings/middleware.json           # 请求改写（别名/system 追加/think 标签）
 clientkey/usage|window|cycle/...   # 密钥用量台账与限额窗口
-settings/provider/<id>.json        # 供应商设置（含 region 等 option）
+settings/provider/<id>.json        # 供应商设置（只含 enabled 与 options；旧版本的 defaultModel 已废除，读取时遇到残留会回写清掉）
 settings/proxy.json                # 代理配置（多套）与分流白名单
 settings/custom.json               # 自定义供应商配置
 settings/appearance.*              # 外观：明暗模式、动态取色、底色/金色 Hex、悬浮底栏、界面风格（uiStyle）、MD3 源色/对比度、Miuix 主题色/色板风格/色彩规格/跟随壁纸

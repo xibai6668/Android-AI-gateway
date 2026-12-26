@@ -102,7 +102,6 @@ class TraeEndpointRejectedTest {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),
             version = { TraeVersion() },
-            defaultModel = { "glm-5.2" },
         )
         val error = provider.classify(403, u002)
         assertEquals(ErrorKind.ENDPOINT_REJECTED, error.kind)
