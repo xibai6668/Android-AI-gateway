@@ -34,8 +34,8 @@ android {
         applicationId = "dev.aigw.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 241
-        versionName = "2.38.11"
+        versionCode = 242
+        versionName = "2.38.12"
     }
 
     buildFeatures {

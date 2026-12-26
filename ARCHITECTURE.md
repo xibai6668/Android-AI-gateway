@@ -312,6 +312,10 @@ Google 对同一个 refresh_token 的高频 token 换新有风控。0.1.53~0.1.5
   网关快速失败：不冷却账号、不计熔断、不换号、不刷 token。判据见 `TraeErrors.isEndpointRejected`（403 + JSON + `access_rejected`，不匹配裸 4011 / 429）。
   流内 `event:error` 的 `4011 + access_rejected` 同样归 `ENDPOINT_REJECTED`（见 `SoloStreamError.kind`），对客文案统一走
   `SoloStreamError.userMessage()`，不会落成「上游限流」。
+- ⚠️ **`create_agent_task` 自 2026-12-26 04:41 CST 起要带 SDK 两枚头 `X-Helios` + `X-Medusa`**：
+  缺任一或值为空串，Trae CN 网关会在进入模型前直接回 HTTP 403 `{"code":4011,"message":"access_rejected [U002]"}`；
+  两者一起带非空值即恢复 200 SSE（`TraeHeaders.agentTask`，值按同源 trace 生成；实测只校验「存在且非空」，
+  取值格式未验证）。这两枚头**不得下沉到 `solo`**：`llm_utils_chat` 即使补上仍 403。来源：magpie#2998 / dsh#301。
 - 对话默认走官方桌面客户端的 `POST /api/agent/v3/create_agent_task`（`TraeChatTransport.AUTO`：CN + 无图 + 有密钥），
   AES-256-GCM 加密体 + `TraeClient/TTNet` 3.4.38 头；失败属于 4011/access_rejected 类时回退 `llm_utils_chat`。
   根密钥在 `TraeAgentTaskKey`（掩码存放，来源见 THIRD-PARTY-NOTICES），`ProviderBootstrap` 注入。

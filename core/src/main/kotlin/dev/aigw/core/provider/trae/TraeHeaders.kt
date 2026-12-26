@@ -1,5 +1,6 @@
 package dev.aigw.core.provider.trae
 
+import dev.aigw.core.util.randomHex
 import java.net.HttpURLConnection
 
 /** 三类上游请求所需的头部，规则来自逆向实测，缺一项即可能被拒。 */
@@ -32,6 +33,11 @@ object TraeHeaders {
     /**
      * `create_agent_task` 使用的桌面客户端形态头：在 [solo] 的账号身份头基础上覆盖 UA 与版本头，
      * 并带上一次性加密字段（[pin] 为 8 字节 salt 的 hex，[at] 为 unix 秒字符串）。
+     *
+     * 自 2026-12-26 04:41 CST 起 Trae CN 网关要求带 SDK 的两枚头 [X-Helios] / [X-Medusa]，
+     * 缺任一或为空串都会在进入模型前被 403 `4011 access_rejected [U002]` 拒；两者一起带非空值即恢复
+     * 200（magpie-community/plugins#2998：4/4 真实账号实测，仅认为「存在且非空」，取值格式未验证）。
+     * 这两枚头只属于 `create_agent_task` 网关校验，**不得**下沉到 [solo]（llm_utils_chat 即使补上仍 403）。
      */
     fun agentTask(c: HttpURLConnection, a: TraeAccount, v: TraeVersion, pin: String, at: String) {
         solo(c, a, v, stream = true)
@@ -44,6 +50,11 @@ object TraeHeaders {
         c.setRequestProperty("X-Device-Type", "windows")
         c.setRequestProperty("X-Harness", "1")
         c.setRequestProperty("X-Bridge-Transport", "aha")
+        // SDK 请求头校验：与 X-Custom-Trace-Id 同源生成（推测性加固；仅「存在且非空」被验证过）
+        val trace = randomHex(16)
+        c.setRequestProperty("X-Custom-Trace-Id", trace)
+        c.setRequestProperty("X-Helios", "1:$trace:${randomHex(8)}")
+        c.setRequestProperty("X-Medusa", "m" + trace.take(16))
         c.setRequestProperty("X-Request-Pin", pin)
         c.setRequestProperty("X-Requested-At", at)
     }

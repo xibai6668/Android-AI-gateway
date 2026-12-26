@@ -439,7 +439,10 @@ class TraeAgentTaskTest {
             assertEquals("windows", h["x-device-type"])
             assertEquals("1", h["x-harness"])
             assertEquals("aha", h["x-bridge-transport"])
+            // SDK 请求头校验（2026-12-26 起）：两枚头必须存在且非空，缺任一被 403 4011 access_rejected [U002]
             assertTrue(Regex("^[0-9a-f]{16}$").matches(h["x-request-pin"].orEmpty()), h["x-request-pin"].orEmpty())
+            assertTrue(h["x-helios"].orEmpty().isNotBlank(), "缺 X-Helios 会被上游网关 4011 拒")
+            assertTrue(h["x-medusa"].orEmpty().isNotBlank(), "缺 X-Medusa 会被上游网关 4011 拒")
             assertTrue(Regex("^\\d+$").matches(h["x-requested-at"].orEmpty()), h["x-requested-at"].orEmpty())
             assertEquals("Cloud-IDE-JWT tok", h["authorization"], "SOLO 身份头要保留")
             assertEquals("tok", h["x-ide-token"])
@@ -565,6 +568,10 @@ class TraeAgentTaskTest {
             p.openChat(providerAccount(), chatBody()).close()
             assertEquals(1, stub.hits.get())
             assertTrue(stub.paths[0].endsWith(TraeConstants.EP_CHAT))
+            // SDK 两枚头只属于 create_agent_task 网关校验：不得下沉到 llm_utils_chat
+            val h = stub.requestHeaders[0]
+            assertTrue(h["x-helios"].isNullOrEmpty(), "llm_utils_chat 不应带 X-Helios")
+            assertTrue(h["x-medusa"].isNullOrEmpty(), "llm_utils_chat 不应带 X-Medusa")
         } finally {
             stub.stop()
         }

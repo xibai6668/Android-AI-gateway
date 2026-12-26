@@ -252,6 +252,8 @@
   - `create_agent_task` 加密体（AES-256-GCM：根密钥前 8 字节与 8 字节 salt 异或、12 字节 nonce、
     `X-Requested-At` 作 AAD、`base64(nonce||ct||tag)`）、桌面客户端头、请求体字段形状（`raw_rules`、
     `mcp_tool_list`、`mcp_tool_name` 必须是 map）、消息拍平格式
+  - 2026-12-26 起 `create_agent_task` 必带 SDK 两枚非空头 `X-Helios` / `X-Medusa`，缺任一被 403
+    `access_rejected [U002]`（plugins#2998，4/4 账号实测）；两者只属于该端点网关校验，不下沉到 `llm_utils_chat`
   - SSE 事件语义：`thought.thought` 是正文 / `reasoning_content` 是思考、`tool_call` 参数分片合并规则、
     `run_mcp` 解包与 `client_` 前缀还原、`turn_completion` 收尾（见 `core/.../provider/trae/TraeAgentTask*.kt`）
   - `create_agent_task` 请求体的 AES-256-GCM 固定根密钥（官方桌面客户端协议常量，不是账号凭据）：
