@@ -203,23 +203,28 @@ object FloatingKeepAlive {
         app: Context,
     ) {
         val metrics = app.resources.displayMetrics
-        layout.x = layout.x.coerceIn(0, (metrics.widthPixels - layout.width).coerceAtLeast(0))
-        layout.y = layout.y.coerceIn(0, (metrics.heightPixels - layout.height).coerceAtLeast(0))
+        layout.x = OverlayGeometry.clampX(layout.x, metrics.widthPixels, layout.width)
+        layout.y = OverlayGeometry.clampY(layout.y, metrics.heightPixels, layout.height)
         updateLayout(wm, target, layout)
     }
 
     /** 收起态的贴边横坐标：半圆外侧贴住屏幕边缘。 */
-    private fun collapsedRestingX(app: Context, width: Int): Int = restingX(app, width, 0)
+    private fun collapsedRestingX(app: Context, width: Int): Int =
+        OverlayGeometry.restingX(
+            right = side == SIDE_RIGHT,
+            screenWidthPx = app.resources.displayMetrics.widthPixels,
+            windowWidthPx = width,
+            edgeInsetPx = 0,
+        )
 
     /** 展开态的贴边横坐标：留出 [EDGE_INSET_DP] 的呼吸位，不贴死屏幕边。 */
     private fun expandedRestingX(app: Context, width: Int): Int =
-        restingX(app, width, dp(app, EDGE_INSET_DP))
-
-    /** 参考边横坐标：右侧贴边是「屏幕宽 - 窗口宽 - 留白」，左侧贴边是「留白」。 */
-    private fun restingX(app: Context, width: Int, inset: Int): Int {
-        val maxX = (app.resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
-        return if (side == SIDE_RIGHT) (maxX - inset).coerceAtLeast(0) else inset
-    }
+        OverlayGeometry.restingX(
+            right = side == SIDE_RIGHT,
+            screenWidthPx = app.resources.displayMetrics.widthPixels,
+            windowWidthPx = width,
+            edgeInsetPx = dp(app, EDGE_INSET_DP),
+        )
 
     /** 已显示时更新文字：展开态要重新量宽重排，收起态把新文字留着下次展开用。 */
     private fun refreshLabel(target: TextView) {
@@ -517,8 +522,9 @@ object FloatingKeepAlive {
                         }
                         layout.x = startX + (event.rawX - touchX).roundToInt()
                         layout.y = startY + (event.rawY - touchY).roundToInt()
-                        layout.x = layout.x.coerceIn(0, (app.resources.displayMetrics.widthPixels - layout.width).coerceAtLeast(0))
-                        layout.y = layout.y.coerceIn(0, (app.resources.displayMetrics.heightPixels - layout.height).coerceAtLeast(0))
+                        val metrics = app.resources.displayMetrics
+                        layout.x = OverlayGeometry.clampX(layout.x, metrics.widthPixels, layout.width)
+                        layout.y = OverlayGeometry.clampY(layout.y, metrics.heightPixels, layout.height)
                         updateLayout(wm, target, layout)
                     }
                     true
