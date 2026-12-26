@@ -7,6 +7,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PriceChange
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +69,9 @@ import androidx.compose.ui.unit.sp
 import dev.aigw.app.data.CrashReporter
 import dev.aigw.app.ui.theme.DeepInk
 import dev.aigw.app.ui.theme.LocalAppColors
+import dev.aigw.app.ui.theme.LocalUiStyle
+import dev.aigw.app.ui.theme.UiStyle
+import androidx.compose.ui.graphics.vector.ImageVector
 import dev.aigw.core.usage.StorageAudit
 import dev.aigw.core.usage.StorageEntry
 import dev.aigw.core.usage.StorageReport
@@ -79,9 +101,22 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
     ) {
         // 顶部事实陈述：全部取自可核实的运行状态
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (LocalUiStyle.current != UiStyle.Md3) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (LocalUiStyle.current == UiStyle.Md3) {
+                            Modifier
+                                .clip(MaterialTheme.shapes.large)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = if (LocalUiStyle.current == UiStyle.Md3) 16.dp else 0.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -103,22 +138,28 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (LocalUiStyle.current != UiStyle.Md3) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         }
 
+        val md3Style = LocalUiStyle.current == UiStyle.Md3
+
         EditorialGroupHeader("01", "外观与主题 · APPEARANCE")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (md3Style) 8.dp else 2.dp)) {
             EditorialRow(
                 "01",
                 "主题设置",
                 "明暗模式、配色、底栏样式",
                 appearanceMeta(state),
+                icon = Icons.Filled.Palette,
+                hueOffset = 10.0,
             ) { open(SubPage.ThemeSettings) }
         }
 
         EditorialGroupHeader("02", "核心功能偏好 · CORE FUNCTIONS")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            EditorialRow("02.1", "接入设置 · ENDPOINTS", "端口与 API Key", ":${state.port}") { open(SubPage.ApiSettings) }
+        Column(verticalArrangement = Arrangement.spacedBy(if (md3Style) 8.dp else 2.dp)) {
+            EditorialRow("02.1", "接入设置 · ENDPOINTS", "端口与 API Key", ":${state.port}", icon = Icons.Filled.Dns, hueOffset = 30.0) { open(SubPage.ApiSettings) }
             EditorialRow(
                 "02.2",
                 "安全防护 · SECURITY",
@@ -128,20 +169,26 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
                     state.security.sanitizeEnabled -> "脱敏开启"
                     else -> "全部关闭"
                 },
+                icon = Icons.Filled.Security,
+                hueOffset = 50.0,
             ) { open(SubPage.SecurityProtection) }
             EditorialRow(
                 "02.3",
                 "并发与容错 · RESILIENCE",
                 "并发闸门、重试退避与熔断器",
                 concurrencySummary(state.failover),
+                icon = Icons.Filled.Speed,
+                hueOffset = 70.0,
             ) { open(SubPage.Resilience) }
             EditorialRow(
                 "02.4",
                 "额度中心 · CREDITS",
                 "按供应商查看额度包明细",
                 if (state.pool.creditsKnown > 0) formatCount(state.pool.totalCredits) else "",
+                icon = Icons.Filled.AccountBalanceWallet,
+                hueOffset = 90.0,
             ) { open(SubPage.CreditCenter) }
-            EditorialRow("02.5", "用量统计 · TELEMETRY", "请求数、token 与成功率", formatTokens(state.today.totalTokens)) {
+            EditorialRow("02.5", "用量统计 · TELEMETRY", "请求数、token 与成功率", formatTokens(state.today.totalTokens), icon = Icons.Filled.BarChart, hueOffset = 110.0) {
                 open(SubPage.Usage)
             }
             EditorialRow(
@@ -153,12 +200,16 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
                     state.proxy.usable -> "使用中 ${state.proxy.activeProfile?.name.orEmpty()}"
                     else -> "${state.proxy.profiles.size} 套配置"
                 },
+                icon = Icons.Filled.Wifi,
+                hueOffset = 130.0,
             ) { open(SubPage.Proxy) }
             EditorialRow(
                 "02.7",
                 "保活与权限 · BACKGROUND",
                 "通知、电池优化与后台限制",
                 if (state.keepAlive?.allGood == true) "就绪" else "待配置",
+                icon = Icons.Filled.BatteryChargingFull,
+                hueOffset = 150.0,
             ) { open(SubPage.KeepAlive) }
             EditorialSwitchRow(
                 index = "02.8",
@@ -166,53 +217,80 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
                 subtitle = "仅网关有请求时显示，点击回到 App",
                 checked = state.liveNotification,
                 onCheckedChange = { viewModel.setLiveNotification(it) },
+                icon = Icons.Filled.NotificationsActive,
+                hueOffset = 170.0,
             )
             EditorialRow(
                 "02.9",
                 "账号导入导出 · ACCOUNTS BACKUP",
                 "按供应商与账号备份、迁移凭证",
                 "${state.pool.total} 个账号",
+                icon = Icons.Filled.Backup,
+                hueOffset = 190.0,
             ) { open(SubPage.AccountTransfer) }
             EditorialRow(
                 "02.10",
                 "客户端密钥 · CLIENT KEYS",
                 "谁能调用网关，可限制模型与用量",
                 if (state.clientKeys.isEmpty()) "未创建" else "${state.clientKeys.size} 把",
+                icon = Icons.Filled.VpnKey,
+                hueOffset = 210.0,
             ) { open(SubPage.ClientKeys) }
             EditorialRow(
                 "02.11",
                 "路由组 · ROUTING GROUPS",
                 "多个模型合成一个对外模型名",
                 if (state.routingGroups.groups.isEmpty()) "未创建" else "${state.routingGroups.groups.size} 组",
+                icon = Icons.Filled.AccountTree,
+                hueOffset = 230.0,
             ) { open(SubPage.RoutingGroups) }
             EditorialRow(
                 "02.12",
                 "模型价格 · PRICING",
                 "按 token 计算调用费用",
                 if (state.pricing.prices.isEmpty()) "未配置" else "${state.pricing.prices.size} 个模型",
+                icon = Icons.Filled.PriceChange,
+                hueOffset = 250.0,
             ) { open(SubPage.ModelPricing) }
             EditorialRow(
                 "02.13",
                 "请求改写 · REWRITE",
                 "模型别名、system 追加与思考标签",
                 rewriteSummary(state.middleware),
+                icon = Icons.Filled.EditNote,
+                hueOffset = 270.0,
             ) { open(SubPage.RequestRewrite) }
             EditorialRow(
                 "02.14",
                 "崩溃日志 · CRASH",
                 "异常退出时的堆栈记录",
                 crashSummary(),
+                icon = Icons.Filled.BugReport,
+                hueOffset = 290.0,
             ) { open(SubPage.CrashLog) }
             EditorialRow(
                 "02.15",
                 "问题反馈 · DIAGNOSTICS",
                 "生成脱敏诊断包并提交到 GitHub",
                 "",
+                icon = Icons.Filled.Feedback,
+                hueOffset = 310.0,
             ) { open(SubPage.Diagnostics) }
         }
 
         EditorialGroupHeader("03", "架构关于 · ABOUT THE ENGINE")
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = if (md3Style) {
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .padding(16.dp)
+            } else {
+                Modifier
+            },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
                 text = "ai-gateway · 本地 OpenAI 兼容网关",
                 style = MaterialTheme.typography.titleSmall,
@@ -230,43 +308,83 @@ fun MeScreen(state: AppUiState, viewModel: AppViewModel, open: (SubPage) -> Unit
             )
         }
 
-        EditorialRow(
-            "04.1",
-            "检查更新 · CHECK UPDATE",
-            "从 GitHub Releases 获取最新版本",
-            if (state.updateChecking) "检查中…" else "",
-        ) { if (!state.updateChecking) viewModel.checkUpdate() }
+        if (md3Style) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EditorialRow(
+                    "04.1",
+                    "检查更新 · CHECK UPDATE",
+                    "从 GitHub Releases 获取最新版本",
+                    if (state.updateChecking) "检查中…" else "",
+                    icon = Icons.Filled.SystemUpdate,
+                    hueOffset = 330.0,
+                ) { if (!state.updateChecking) viewModel.checkUpdate() }
 
-        EditorialRow(
-            "04.2",
-            "项目地址 · GITHUB",
-            "在浏览器打开源码仓库",
-            "GitHub",
-        ) { viewModel.openProjectRepo() }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("自动检查更新", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "打开应用时后台检测，每天最多一次",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                EditorialRow(
+                    "04.2",
+                    "项目地址 · GITHUB",
+                    "在浏览器打开源码仓库",
+                    "GitHub",
+                    icon = Icons.Filled.Link,
+                    hueOffset = 350.0,
+                ) { viewModel.openProjectRepo() }
             }
-            AppSwitch(
+        } else {
+            EditorialRow(
+                "04.1",
+                "检查更新 · CHECK UPDATE",
+                "从 GitHub Releases 获取最新版本",
+                if (state.updateChecking) "检查中…" else "",
+                icon = Icons.Filled.SystemUpdate,
+                hueOffset = 330.0,
+            ) { if (!state.updateChecking) viewModel.checkUpdate() }
+
+            EditorialRow(
+                "04.2",
+                "项目地址 · GITHUB",
+                "在浏览器打开源码仓库",
+                "GitHub",
+                icon = Icons.Filled.Link,
+                hueOffset = 350.0,
+            ) { viewModel.openProjectRepo() }
+        }
+
+        if (LocalUiStyle.current == UiStyle.Md3) {
+            Md3SwitchItem(
+                icon = Icons.Filled.SystemUpdate,
+                hueOffset = 350.0,
+                title = "自动检查更新",
+                subtitle = "打开应用时后台检测，每天最多一次",
                 checked = state.autoCheckUpdate,
                 onCheckedChange = { viewModel.setAutoCheckUpdate(it) },
             )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("自动检查更新", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "打开应用时后台检测，每天最多一次",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                AppSwitch(
+                    checked = state.autoCheckUpdate,
+                    onCheckedChange = { viewModel.setAutoCheckUpdate(it) },
+                )
+            }
         }
     }
 }
 
 /**
  * 编辑式条目：左侧等宽编号 + 标题 + 灰色副标题，右侧真实元数据（为空则不显示）+ 金色箭头。
+ *
+ * MD3 风格下不画编号/分隔线/箭头，而是换成 M3 列表项卡片（填充底 + 图标座 + chevron）；
+ * 标题串里的「 · ENGLISH」后缀也在 MD3 下去掉（M3 的列表项是单语标题）。
  */
 @Composable
 private fun EditorialRow(
@@ -274,8 +392,21 @@ private fun EditorialRow(
     title: String,
     subtitle: String,
     meta: String,
+    icon: ImageVector = Icons.Filled.Settings,
+    hueOffset: Double = 0.0,
     onClick: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.Md3) {
+        Md3SettingsItem(
+            icon = icon,
+            hueOffset = hueOffset,
+            title = title.substringBefore(" · "),
+            subtitle = subtitle,
+            meta = meta,
+            onClick = onClick,
+        )
+        return
+    }
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().pressScale().clickable(onClick = onClick).padding(vertical = 10.dp),
@@ -323,7 +454,20 @@ private fun EditorialSwitchRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector = Icons.Filled.NotificationsActive,
+    hueOffset: Double = 0.0,
 ) {
+    if (LocalUiStyle.current == UiStyle.Md3) {
+        Md3SwitchItem(
+            icon = icon,
+            hueOffset = hueOffset,
+            title = title.substringBefore(" · "),
+            subtitle = subtitle,
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+        return
+    }
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),

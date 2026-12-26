@@ -95,6 +95,25 @@ internal data class Md3Tokens(
     val shapes: Shapes,
 )
 
+/**
+ * MD3 列表项图标座的 pastel 容器色（Material 3 列表范式：浅色 tone/深色 tone 的圆形底）。
+ *
+ * 色相取 [seed] 的 HCT 色相旋转 [hueOffset] 度，色度用官方 TonalSpot 派生值的低色度；
+ * 明暗取自 [dark]：图标本身用同色相的高 tone 保证与底色的对比。
+ * 不引入新依赖：色相旋转来自 material-color-utilities 的 [Hct]。
+ */
+internal fun md3TonalIconColors(seed: Color, hueOffset: Double, dark: Boolean): Pair<Color, Color> {
+    val base = Hct.fromInt(seed.toArgb())
+    val tone = base.withHue((base.hue + hueOffset) % 360.0)
+    // 容器底：浅色取高 tone（pastel）、深色取低 tone；图标用相反方向的高/low tone
+    val containerTone = if (dark) 30.0 else 90.0
+    val iconTone = if (dark) 80.0 else 30.0
+    // 低色度（~24）保 pastel 观感，避免与主色 primary 撞成同一强调色
+    val palette = com.materialkolor.palettes.TonalPalette.fromHueAndChroma(tone.hue, 24.0)
+    // TonalPalette.tone 返回不透明 ARGB 整数（已带 alpha）
+    return Color(palette.tone(containerTone.toInt())) to Color(palette.tone(iconTone.toInt()))
+}
+
 /** 按明暗与自定义项构造 MD3 令牌。 */
 internal fun md3Tokens(dark: Boolean, seed: Color, contrast: Double): Md3Tokens = Md3Tokens(
     material = md3ColorScheme(dark, seed, contrast),

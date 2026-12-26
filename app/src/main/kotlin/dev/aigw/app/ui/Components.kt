@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import dev.aigw.app.ui.theme.LocalAppColors
 import dev.aigw.app.ui.theme.LocalUiStyle
 import dev.aigw.app.ui.theme.UiStyle
+import dev.aigw.app.ui.theme.md3TonalIconColors
 import dev.aigw.core.pool.AccountStatus
 import dev.aigw.core.provider.CreditUnit
 
@@ -684,7 +688,7 @@ fun EditorialGroupHeader(index: String, title: String, meta: String? = null) {
         }
         Text(
             // HyperOS / MD3 的分组标题只有标题本身，不摆序号与英文对照
-            text = if (miuix || md3) title else "$index / $title",
+            text = if (md3) title.substringBefore(" · ") else if (miuix) title else "$index / $title",
             style = if (md3) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
             fontWeight = if (miuix || md3) FontWeight.Medium else FontWeight.SemiBold,
             letterSpacing = if (miuix || md3) 0.sp else 1.2.sp,
@@ -1054,5 +1058,135 @@ fun <T> MultiSelectSheet(
                 ) { Text(confirmLabel(selected.size)) }
             }
         }
+    }
+}
+
+/**
+ * MD3 列表项图标座：40dp 圆形 tonal 底 + 居中的图标。
+ *
+ * 色相按 [hueOffset] 从主题源色旋转而来，保证每项色相不同但同属一套色板；
+ * 明暗跟随当前背景亮度。容器/图标两个 tone 取自同一 HCT 色相的低色度调色板，
+ * 保证 pastel 观感与图标对比度（见 [md3TonalIconColors]）。
+ */
+@Composable
+fun Md3ListIcon(icon: ImageVector, hueOffset: Double, modifier: Modifier = Modifier) {
+    val seed = MaterialTheme.colorScheme.primary
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val (container, tint) = remember(seed, hueOffset, dark) {
+        md3TonalIconColors(seed, hueOffset, dark)
+    }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(container),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}
+
+/**
+ * MD3 设置条目：独立填充卡片（shape large + surfaceContainerHighest），
+ * 左图标座 + 标题/副标题，可选尾部 meta 与 chevron。
+ *
+ * 这是「我的」页在 MD3 风格下的列表项：与黑金编辑式行（编号/金箭头/分隔线）
+ * 不同，按 M3 列表范式每条独立成卡，不用分隔线也不用编号。
+ */
+@Composable
+fun Md3SettingsItem(
+    icon: ImageVector,
+    hueOffset: Double,
+    title: String,
+    subtitle: String,
+    meta: String = "",
+    onClick: (() -> Unit)? = null,
+) {
+    val base = Modifier
+        .fillMaxWidth()
+        .clip(MaterialTheme.shapes.large)
+        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    Row(
+        modifier = (if (onClick != null) base.clickable(onClick = onClick) else base)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Md3ListIcon(icon, hueOffset)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (meta.isNotEmpty()) {
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (onClick != null) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * MD3 开关条目：与 [Md3SettingsItem] 同一卡片样式，尾部换成 Switch。
+ */
+@Composable
+fun Md3SwitchItem(
+    icon: ImageVector,
+    hueOffset: Double,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Md3ListIcon(icon, hueOffset)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        AppSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

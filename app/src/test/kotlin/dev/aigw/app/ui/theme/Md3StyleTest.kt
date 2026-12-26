@@ -1,6 +1,7 @@
 package dev.aigw.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -62,5 +63,22 @@ class Md3StyleTest {
         // extraSmall 4dp / small 8dp / medium 12dp / large 16dp / extraLarge 28dp
         assertTrue(tokens.shapes.extraSmall != tokens.shapes.small)
         assertTrue(tokens.shapes.large != tokens.shapes.extraLarge)
+    }
+
+    @Test
+    fun `MD3 列表图标座：不同色相偏移得到不同 pastel 色`() {
+        val a = md3TonalIconColors(md3DefaultSeed, 0.0, dark = false)
+        val b = md3TonalIconColors(md3DefaultSeed, 90.0, dark = false)
+        assertNotEquals(a.first, b.first)
+        // 浅色下容器底应比图标浅（tone 90 vs 30）：反差保证图标可读
+        assertTrue(a.first.luminance() > a.second.luminance())
+    }
+
+    @Test
+    fun `MD3 列表图标座：深色下容器比浅色暗、图标比容器亮`() {
+        val light = md3TonalIconColors(md3DefaultSeed, 0.0, dark = false)
+        val dark = md3TonalIconColors(md3DefaultSeed, 0.0, dark = true)
+        assertTrue(dark.first.luminance() < light.first.luminance())
+        assertTrue(dark.second.luminance() > dark.first.luminance())
     }
 }

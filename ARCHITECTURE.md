@@ -152,6 +152,11 @@ Material3 `ColorScheme`（页面取浅灰 `surface`、卡片取白色 `surfaceCo
 `AppSwitch` 在 Miuix 下换成胶囊开关，底栏换成 miuix `NavigationBar` / Material3 `NavigationBar`，
 悬浮玻璃栏只属于默认风格。新增页面只需用公共组件，三套风格自动都成立。
 
+MD3 的「我的」页列表项（`MeScreen` 的 `EditorialRow` / `EditorialSwitchRow`）在 MD3 下换成
+M3 列表范式：每条独立填充卡片（`surfaceContainerHighest` + `shapes.large`）、左侧 40dp 圆形 tonal 图标座
+（`Md3ListIcon`，色相由源色按 `hueOffset` 旋转派生）、导航项带 chevron；去掉编号与「· ENGLISH」后缀。
+分组标题在 MD3 下也去英文后缀，分组内卡片间距 8dp；图标座色板生成见 `md3TonalIconColors`（`Md3Style.kt`）。
+
 **两风格的自定义设置（按各自官方设计文档）**：
 - MD3：源色（seed，默认 M3 基线紫 `#6750A4`）、对比度档位（官方 contrast level：标准 / 中 / 高）、动态取色（与默认风格共用开关）。
 - Miuix：主题色（默认 HyperOS 蓝 `#3482FF`）、色板风格（官方 Material 色板变体）、色彩规格（2021 / 2025）、跟随系统壁纸取色。
