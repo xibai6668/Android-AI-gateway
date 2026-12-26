@@ -86,6 +86,18 @@ class TraeEndpointRejectedTest {
     }
 
     @Test
+    fun `流内 4011 access_rejected 也判端点拒绝且对客文案不写成限流`() {
+        val error = SoloStreamError(4011L, "access_rejected [U002]")
+        assertEquals(TraeErrorKind.ENDPOINT_REJECTED, error.kind)
+        assertEquals(TraeErrors.ENDPOINT_REJECTED_MESSAGE, error.userMessage())
+        assertFalse(error.userMessage().contains("限流"), "不应仍写成上游限流")
+        // 裸 4011 没有 access_rejected 时仍是限流，避免误伤真实限流
+        val rate = SoloStreamError(4011L, "too many requests")
+        assertEquals(TraeErrorKind.SOFT_RATE, rate.kind)
+        assertEquals("too many requests", rate.userMessage())
+    }
+
+    @Test
     fun `classify 得到 ENDPOINT_REJECTED 且文案不含限流或额度字样`() {
         val provider = TraeProvider(
             store = InMemoryKeyValueStore(),

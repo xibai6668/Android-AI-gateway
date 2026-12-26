@@ -264,7 +264,7 @@ class TraeProvider(
         if (failure != null) {
             return StreamFailureChatCall(
                 200,
-                UpstreamError(failure.kind.toErrorKind(), failure.message.ifEmpty { "上游流内错误" }, failure.code),
+                UpstreamError(failure.kind.toErrorKind(), failure.userMessage(), failure.code),
             )
         }
         return AggregatedChatCall(200, aggregator.build().toString())
@@ -634,11 +634,11 @@ class TraeProvider(
         when (event) {
             is SoloEvent.NotifyUsage -> event.ideCredits?.let { hooks.onBilling(id, uid, it) }
             is SoloEvent.Failure -> {
-                val kind = SoloStreamError(event.code, event.message).kind
+                val error = SoloStreamError(event.code, event.message)
                 hooks.onAccountError(
                     id,
                     uid,
-                    UpstreamError(kind.toErrorKind(), event.message.ifEmpty { "上游流内错误" }, event.code),
+                    UpstreamError(error.kind.toErrorKind(), error.userMessage(), event.code),
                 )
             }
             else -> Unit

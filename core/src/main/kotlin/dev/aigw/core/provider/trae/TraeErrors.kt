@@ -39,13 +39,24 @@ enum class TraeErrorKind {
 /** SSE 流内的 `event:error` 业务错误。 */
 class SoloStreamError(val code: Long, val message: String) {
     val kind: TraeErrorKind
-        get() = when (code) {
-            1001L -> TraeErrorKind.SESSION_DEAD
-            1005L -> TraeErrorKind.MODEL_LIMIT
-            4008L -> TraeErrorKind.PLAN_LIMIT
-            4011L -> TraeErrorKind.SOFT_RATE
-            else -> TraeErrorKind.CLIENT
+        get() {
+            // 流内错误也可能带端点级拒绝的原文（`access_rejected [U002]`）且 code 同样是 4011；
+            // 必须先判它，否则落到 4011 分支会被判成限流，对客文案也变成「上游限流」。
+            if (message.contains("access_rejected", ignoreCase = true)) return TraeErrorKind.ENDPOINT_REJECTED
+            return when (code) {
+                1001L -> TraeErrorKind.SESSION_DEAD
+                1005L -> TraeErrorKind.MODEL_LIMIT
+                4008L -> TraeErrorKind.PLAN_LIMIT
+                4011L -> TraeErrorKind.SOFT_RATE
+                else -> TraeErrorKind.CLIENT
+            }
         }
+
+    /** 对客文案：端点拒绝给 [TraeErrors.ENDPOINT_REJECTED_MESSAGE]，其余用上游原话。 */
+    fun userMessage(): String = when (kind) {
+        TraeErrorKind.ENDPOINT_REJECTED -> TraeErrors.ENDPOINT_REJECTED_MESSAGE
+        else -> message.ifEmpty { "上游流内错误" }
+    }
 
     override fun toString(): String = "solo error code=$code msg=$message"
 }
