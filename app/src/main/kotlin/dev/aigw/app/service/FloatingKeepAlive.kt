@@ -1,5 +1,8 @@
 package dev.aigw.app.service
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -27,6 +30,9 @@ import kotlin.math.roundToInt
  * 只有两种形态，都保持「可见」这一前提：
  * - 收起：贴住屏幕左/右边缘的半圆（[COLLAPSED_WIDTH_DP] × [COLLAPSED_HEIGHT_DP]，只圆内侧）；
  * - 展开：原来的「网关 8790」绿色胶囊标签。
+ *
+ * 收纳分两步走，先贴边再变形：胶囊先平移到最近的边缘，贴住之后再收成半圆；
+ * 这样「往边缘滑」和「变成半圆」是两个连续动作，而不是先变形再平移。
  *
  * 展开后 [AUTO_COLLAPSE_DELAY_MS] 内没有操作会自动收回同侧，不长期占屏；
  * 点按跳转应用同样计时，切到应用里之后悬浮窗照样会收拢贴边。
@@ -56,6 +62,7 @@ object FloatingKeepAlive {
 
     /** 点开后多久没有操作就收回半圆。 */
     private const val AUTO_COLLAPSE_DELAY_MS = 3000L
+    private const val SLIDE_DURATION_MS = 160L
     private const val OVERLAY_COLOR = 0xB32E7D32.toInt()
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -67,6 +74,7 @@ object FloatingKeepAlive {
     private var collapsed: Boolean = true
     private var side: String = SIDE_LEFT
     private var autoCollapse: Runnable? = null
+    private var slideAnimator: ValueAnimator? = null
 
     /** 是否已获得「显示在其他应用上层」权限。 */
     fun canDraw(context: Context): Boolean = Settings.canDrawOverlays(context)
@@ -219,35 +227,83 @@ object FloatingKeepAlive {
         persist(app)
     }
 
-    /** 展开：就地切换成胶囊形态并贴回该侧。 */
+    /**
+     * 展开：先保持半圆形态平移到边缘，贴边后再变成胶囊并展开标签。
+     *
+     * 拖动过程中（[animate] = false）不做动画，直接就地切换形态，避免动画和拖动抢位置。
+     */
     private fun expand(
         target: TextView,
         wm: WindowManager,
         layout: WindowManager.LayoutParams,
         app: Context,
+        animate: Boolean = true,
     ) {
         if (!collapsed) return
+        cancelSlide()
         collapsed = false
-        applyForm(target, layout, app)
-        layout.x = expandedRestingX(app, layout.width)
-        settleLayout(wm, target, layout, app)
-        persist(app)
+        if (!animate) {
+            applyForm(target, layout, app)
+            settleLayout(wm, target, layout, app)
+            persist(app)
+            return
+        }
+        val fromHeight = layout.height
+        val centerY = layout.y + fromHeight / 2
+        // 第一步：半圆先平移到屏幕边缘，形态仍是半圆
+        val approachX = if (side == SIDE_RIGHT) {
+            (app.resources.displayMetrics.widthPixels - layout.width).coerceAtLeast(0)
+        } else {
+            0
+        }
+        slideTo(target, wm, layout, approachX) {
+            // 第二步：贴边之后再变成胶囊，并修正尺寸变化带来的位置差
+            applyForm(target, layout, app)
+            layout.x = expandedRestingX(app, layout.width)
+            layout.y = centerY - layout.height / 2
+            settleLayout(wm, target, layout, app)
+            persist(app)
+        }
     }
 
-    /** 收起：就地缩成半圆并贴回该侧。 */
+    /**
+     * 收起：先保持胶囊形态平移到该贴的一侧，贴边后再收成半圆。
+     *
+     * 位移与变形成两段，避免先原地缩成半圆再滑过去。
+     */
     private fun collapse(
         target: TextView,
         wm: WindowManager,
         layout: WindowManager.LayoutParams,
         app: Context,
+        animate: Boolean = true,
     ) {
         if (collapsed) return
+        cancelSlide()
         cancelAutoCollapse()
         collapsed = true
-        applyForm(target, layout, app)
-        layout.x = collapsedRestingX(app, layout.width)
-        settleLayout(wm, target, layout, app)
-        persist(app)
+        if (!animate) {
+            applyForm(target, layout, app)
+            layout.x = collapsedRestingX(app, layout.width)
+            settleLayout(wm, target, layout, app)
+            persist(app)
+            return
+        }
+        val centerY = layout.y + layout.height / 2
+        // 第一步：胶囊先滑到该贴的那一侧，形态保持胶囊
+        val approachX = if (side == SIDE_RIGHT) {
+            (app.resources.displayMetrics.widthPixels - layout.width).coerceAtLeast(0)
+        } else {
+            0
+        }
+        slideTo(target, wm, layout, approachX) {
+            // 第二步：贴边之后再收成半圆
+            applyForm(target, layout, app)
+            layout.x = collapsedRestingX(app, layout.width)
+            layout.y = centerY - layout.height / 2
+            settleLayout(wm, target, layout, app)
+            persist(app)
+        }
     }
 
     /** 拖动松手：按窗口中心落在屏幕哪半边决定吸附方向，随后贴边收起。 */
@@ -280,6 +336,53 @@ object FloatingKeepAlive {
         autoCollapse = null
     }
 
+    /** 横向平移动画；[onEnd] 在第一段动作结束后执行，用来接第二段（贴边后变形）。 */
+    private fun slideTo(
+        target: TextView,
+        wm: WindowManager,
+        layout: WindowManager.LayoutParams,
+        toX: Int,
+        onEnd: () -> Unit,
+    ) {
+        cancelSlide()
+        val fromX = layout.x
+        if (fromX == toX) {
+            onEnd()
+            return
+        }
+        val animator = ValueAnimator.ofInt(fromX, toX).apply {
+            duration = SLIDE_DURATION_MS
+            addUpdateListener { running ->
+                layout.x = running.animatedValue as Int
+                updateLayout(wm, target, layout)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var finished = false
+
+                override fun onAnimationCancel(animation: Animator) {
+                    // cancel() 之后系统还会再回调一次 onAnimationEnd：先标记，避免取消时误跑收尾
+                    finished = true
+                    slideAnimator = null
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (finished) return
+                    finished = true
+                    slideAnimator = null
+                    onEnd()
+                }
+            })
+        }
+        slideAnimator = animator
+        animator.start()
+    }
+
+    private fun cancelSlide() {
+        val running = slideAnimator ?: return
+        slideAnimator = null
+        running.cancel()
+    }
+
     private fun updateLayout(wm: WindowManager, target: TextView, layout: WindowManager.LayoutParams) {
         runCatching { wm.updateViewLayout(target, layout) }
     }
@@ -293,9 +396,13 @@ object FloatingKeepAlive {
             .apply()
     }
 
-    /** 收尾统一在这里做：先撤掉还在排队的自动收纳，再清空引用。 */
+    /**
+     * 收尾统一在这里做：先撤掉排队的自动收纳与在跑的滑行动画，再清空引用。
+     * 否则它们会继续回调到已移除的窗口上（改 layout、persist）。
+     */
     private fun resetState() {
         cancelAutoCollapse()
+        cancelSlide()
         view = null
         params = null
         windowManager = null
@@ -342,7 +449,7 @@ object FloatingKeepAlive {
                     dragging = false
                     wasCollapsed = collapsed
                     // 半圆上按下就就地恢复成胶囊（不做位移）：拖动要以此刻位置为基准
-                    expand(target, wm, layout, app)
+                    expand(target, wm, layout, app, animate = false)
                     startX = layout.x
                     startY = layout.y
                     touchX = event.rawX
@@ -356,6 +463,14 @@ object FloatingKeepAlive {
                         dragging = true
                     }
                     if (dragging) {
+                        if (slideAnimator != null) {
+                            // 收纳/展开的滑动还在跑：先停在当前位置重取基准，否则两者互相覆盖
+                            cancelSlide()
+                            startX = layout.x
+                            startY = layout.y
+                            touchX = event.rawX
+                            touchY = event.rawY
+                        }
                         layout.x = startX + (event.rawX - touchX).roundToInt()
                         layout.y = startY + (event.rawY - touchY).roundToInt()
                         layout.x = layout.x.coerceIn(0, (app.resources.displayMetrics.widthPixels - layout.width).coerceAtLeast(0))
