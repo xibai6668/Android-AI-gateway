@@ -196,14 +196,17 @@ class TraeProvider(
             TraeChatTransport.AGENT_TASK -> return agentTask()
             TraeChatTransport.AUTO -> {
                 // CN 且无图片的请求优先走 create_agent_task；它失败且属于 4011/access_rejected 类时
-                // 回退 llm_utils_chat。Global 与含图请求保持 llm_utils_chat。
+                // 回退 llm_utils_chat，两条都被拒时保留 task 的那条错误。Global 与含图请求保持 llm_utils_chat。
                 if (prefersAgentTask) {
-                    val first = agentTask()
-                    if (isEndpointRejectedCall(first)) {
-                        first.close()
-                        return legacy()
-                    }
-                    return first
+                    val task = agentTask()
+                    if (!isEndpointRejectedCall(task)) return task
+                    // llm_utils_chat 自 2026-12-21 起同样被端点级拒绕（403 access_rejected），
+                    // 无脑回退只会用它的固定文案盖掉 task 的真实原因，日志里就只剩一句「端点风控」。
+                    val fallback = legacy()
+                    if (!isEndpointRejectedCall(fallback)) return fallback
+                    // 两条都被拒：回 task 那条（它带着本次请求的拒绝原文），legacy 信息量更低。
+                    fallback.close()
+                    return task
                 }
                 return legacy()
             }

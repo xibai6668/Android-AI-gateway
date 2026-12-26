@@ -318,6 +318,8 @@ Google 对同一个 refresh_token 的高频 token 换新有风控。0.1.53~0.1.5
   取值格式未验证）。这两枚头**不得下沉到 `solo`**：`llm_utils_chat` 即使补上仍 403。来源：magpie#2998 / dsh#301。
 - 对话默认走官方桌面客户端的 `POST /api/agent/v3/create_agent_task`（`TraeChatTransport.AUTO`：CN + 无图 + 有密钥），
   AES-256-GCM 加密体 + `TraeClient/TTNet` 3.4.38 头；失败属于 4011/access_rejected 类时回退 `llm_utils_chat`。
+  两条通道都被端点拒绝时**保留 `create_agent_task` 的那条错误**：legacy 的文案是固定套话，无脑回退会把它盖掉，
+  日志里就只剩「端点风控」、查不出本次真实拒绝原因。
   根密钥在 `TraeAgentTaskKey`（掩码存放，来源见 THIRD-PARTY-NOTICES），`ProviderBootstrap` 注入。
   同一 `session_id` 最多 3 轮，第 4 轮上游回流 `4000105`；收到且未产出时换新 session 同账号重发一次。
   未实现：Max 模式 6 字段、图片上传三步链路（含图请求仍走 `llm_utils_chat`）、Global 仍走 `llm_utils_chat`。
