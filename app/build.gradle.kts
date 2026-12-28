@@ -130,8 +130,8 @@ dependencies {
 
     // 液态玻璃底栏：真正的背景模糊（backdrop blur）。Compose 原生做不到。
     // 2.x 把模糊能力拆到独立 artifact，haze 只保留 HazeState 等基础设施。
-    implementation("dev.chrisbanes.haze:haze:2.1.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+    implementation("dev.chrisbanes.haze:haze:2.3.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
 
     // 界面风格「Miuix」：小米 HyperOS 设计语言的官方 Compose 组件库（Apache-2.0）。
     // 只引核心 ui 模块，图标沿用 material-icons-extended，避免再进一套图标资源。
@@ -147,7 +147,7 @@ dependencies {
     // MD3 风格按官方「源色 → 色板 → 颜色角色」生成配色：Material color utilities 的 KMP 移植（MIT）。
     // miuix-ui 已把它作为运行时依赖带入（版本即 5.0.1），这里显式声明只是为了拿到编译期 API，
     // 不引入新坐标、不增加最终包体积。
-    implementation("com.materialkolor:material-color-utilities:5.0.1")
+    implementation("com.materialkolor:material-color-utilities:6.1.0")
 
     // 原本给 debug 变体用的 Compose 预览工具（ui-tooling）随 debug 变体一起移除：
     // 打进 release 包会增体积，也会把调试入口带进线上包。
