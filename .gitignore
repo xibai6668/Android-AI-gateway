@@ -21,3 +21,6 @@ ui-proposals/
 
 # 本地会话数据（附件、缓存等），不属于仓库
 .aicode/
+
+# AI 会话指令文件，仅本地使用，不进仓库
+AGENTS.md
