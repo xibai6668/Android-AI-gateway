@@ -316,6 +316,11 @@ Google 对同一个 refresh_token 的高频 token 换新有风控。0.1.53~0.1.5
   缺任一或值为空串，Trae CN 网关会在进入模型前直接回 HTTP 403 `{"code":4011,"message":"access_rejected [U002]"}`；
   两者一起带非空值即恢复 200 SSE（`TraeHeaders.agentTask`，值按同源 trace 生成；实测只校验「存在且非空」，
   取值格式未验证）。这两枚头**不得下沉到 `solo`**：`llm_utils_chat` 即使补上仍 403。来源：magpie#2998 / dsh#301。
+- ⚠️ **同时（2026-12-26 起）`create_agent_task` 的 `available_tool_list` 必须 ≥ 10 项**：
+  空数组或过短同样回 403 `access_rejected [U002]`。官方 3.4.44 客户端发 113 个内置工具名；
+  本仓由 `TraeAgentTask.availableToolList` 保留真实工具名、不足 16 项用唯一占位槽
+  `__trae_client_tool_slot_<n>` 补齐（10/16 项均 200，0~9 项 403，见 traework2api-panel#44、
+  trae2api-hub#47、dsh-connect-trae 4.20.2）。占位槽不对应可调用工具，响应侧 `unwrapCall` 会丢弃。
 - 对话默认走官方桌面客户端的 `POST /api/agent/v3/create_agent_task`（`TraeChatTransport.AUTO`：CN + 无图 + 有密钥），
   AES-256-GCM 加密体 + `TraeClient/TTNet` 3.4.38 头；失败属于 4011/access_rejected 类时回退 `llm_utils_chat`。
   两条通道都被端点拒绝时**保留 `create_agent_task` 的那条错误**：legacy 的文案是固定套话，无脑回退会把它盖掉，

@@ -1149,7 +1149,7 @@ class CodeBuddyProvider internal constructor(
         // 只有拿到 accessToken 才算成功；其余业务码一律继续轮询（与参照实现一致：
         // 非 0 只是“还没好”，当错误会让用户在浏览器里刚登录完就看到报错）
         if (code == 0L && !data?.get("accessToken")?.asString.isNullOrEmpty()) {
-            return DeviceAuthPoll.Success(toProviderAccount(credentialOf(data!!)))
+            return DeviceAuthPoll.Success(toProviderAccount(credentialOf(data)))
         }
         // 非 0 业务码（含未预期的）继续轮询，不中断登录：
         // 参照实现也把所有非成功码当「还没好」，当错误会让用户刚在浏览器里登录完就看到报错

@@ -174,7 +174,7 @@ class MiddlewareChain(private val middlewares: List<GatewayMiddleware> = emptyLi
         var current = body
         for (middleware in middlewares) {
             current = try {
-                middleware.onRequest(context, current) ?: current
+                middleware.onRequest(context, current)
             } catch (e: Exception) {
                 lastFailures[middleware.id] = e.message ?: e::class.java.simpleName
                 current

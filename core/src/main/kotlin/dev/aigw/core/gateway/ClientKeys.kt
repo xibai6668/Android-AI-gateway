@@ -464,8 +464,8 @@ class ClientKeyUsageLedger(
         val obj = raw?.let { runCatching { JsonParser.parseString(it) }.getOrNull() }
             ?.takeIf { it.isJsonObject }?.asJsonObject
         val sameWindow = obj != null && (obj.longOrNull("start") ?: Long.MIN_VALUE) == window.start
-        val baseTokens = if (sameWindow) obj!!.longOrNull("tokens") ?: 0L else 0L
-        val baseCost = if (sameWindow) obj!!.longOrNull("costMicros") ?: 0L else 0L
+        val baseTokens = if (sameWindow) obj.longOrNull("tokens") ?: 0L else 0L
+        val baseCost = if (sameWindow) obj.longOrNull("costMicros") ?: 0L else 0L
         writeWindow(storageKey, window.start, baseTokens + tokens, baseCost + costMicros)
     }
 

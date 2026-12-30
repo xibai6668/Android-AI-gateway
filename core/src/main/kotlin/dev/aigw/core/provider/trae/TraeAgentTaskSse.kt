@@ -258,6 +258,8 @@ class AgentTaskTranslator(
     // ------------------------------------------------------------------ 工具解包
 
     private fun unwrapCall(name: String, args: JsonObject): Pair<String, JsonObject> {
+        // 占位槽只为满足 available_tool_list 准入门槛，不对应可调用工具：上游若把它当工具调回来，丢弃
+        if (TraeAgentTask.isPlaceholderToolName(name)) return "" to JsonObject()
         if (name != "run_mcp") {
             if (!declaredTools.contains(name) && name.startsWith("client_")) {
                 val stripped = name.removePrefix("client_")
@@ -267,6 +269,7 @@ class AgentTaskTranslator(
         }
         var inner = args.str("tool_name").ifEmpty { args.str("name") }.trim()
         if (inner.isEmpty()) return name to args
+        if (TraeAgentTask.isPlaceholderToolName(inner)) return "" to JsonObject()
         if (!declaredTools.contains(inner) && inner.startsWith("client_")) {
             val stripped = inner.removePrefix("client_")
             if (declaredTools.contains(stripped)) inner = stripped

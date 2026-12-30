@@ -142,6 +142,33 @@ class TraeAgentTaskTest {
     }
 
     @Test
+    fun `available_tool_list 至少 16 项且工具名在前、占位槽在后`() {
+        val tools = """[{"type":"function","function":{"name":"get_weather","description":"天气",
+            "parameters":{"type":"object","properties":{"city":{"type":"string"}}}}}]"""
+        val withTools = TraeAgentTask.buildRequest(
+            openAiBody = chatBody(tools = tools),
+            account = account(),
+            model = "glm-5",
+            sessionId = "1111",
+            conversationId = "2222",
+            nowMillis = 1700000000000L,
+        )!!
+        val listed = withTools.getAsJsonArray("available_tool_list")
+        assertTrue(listed.size() >= 16, "Trae CN 要求 available_tool_list 至少 10 项，实发 ${listed.size()}")
+        assertEquals("get_weather", listed[0].asString, "真实工具名要保留")
+        assertTrue(TraeAgentTask.isPlaceholderToolName(listed[1].asString), "不足部分要用占位槽补齐")
+        assertEquals(
+            listed.size(),
+            listed.map { it.asString }.toSet().size,
+            "占位槽必须唯一，不能重复",
+        )
+
+        val noTools = TraeAgentTask.buildRequest(chatBody(), account(), "glm-5", "s", "c")!!
+        assertEquals(16, noTools.getAsJsonArray("available_tool_list").size(), "无工具时也要补满 16 项")
+        assertTrue(TraeAgentTask.isPlaceholderToolName(noTools.getAsJsonArray("available_tool_list")[0].asString))
+    }
+
+    @Test
     fun `model_name 与 config_name 剥离内部后缀与 -max 后缀`() {
         assertEquals("glm-5", TraeAgentTask.normalizeModel("glm-5__max"))
         assertEquals("glm-5", TraeAgentTask.normalizeModel("glm-5-max"))

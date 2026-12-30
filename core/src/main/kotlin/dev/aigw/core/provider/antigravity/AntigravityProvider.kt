@@ -225,7 +225,7 @@ class AntigravityProvider(
         // 对话走 daily 端点（与 CLIProxyAPI v7 默认一致）：prod 端点对消费级账号（含 Gemini Pro 会员）
         // 会直接回 429 RESOURCE_EXHAUSTED，与额度无关。因此对话域名必须独立于配额域名——
         // 配额查询反过来只有 prod 给完整数据，两者不能共用一个 base。
-        hooks.onVerbose?.invoke("Antigravity 发送内容", "$chatBase/$API_VERSION:streamGenerateContent?alt=sse\n$body")
+        hooks.onVerbose("Antigravity 发送内容", "$chatBase/$API_VERSION:streamGenerateContent?alt=sse\n$body")
 
         val session = connectStream(credential, body)
         val conn = session.conn ?: return FailedChatCall(session.status, session.errorBody)
@@ -330,7 +330,7 @@ class AntigravityProvider(
         val geminiRequest = OpenAiGemini.toGeminiRequest(openAiBody, model)
         geminiRequest.objOrNull("generationConfig")?.remove("maxOutputTokens")
         val body = OpenAiGemini.envelope(credential.projectId, model, geminiRequest, OpenAiGemini.newRequestId())
-        hooks.onVerbose?.invoke("Antigravity 发送内容", "$chatBase/$API_VERSION:streamGenerateContent?alt=sse\n$body")
+        hooks.onVerbose("Antigravity 发送内容", "$chatBase/$API_VERSION:streamGenerateContent?alt=sse\n$body")
 
         val session = connectStream(credential, body)
         val conn = session.conn ?: return MediaCall.Failure(session.status, session.errorBody)
@@ -438,7 +438,7 @@ class AntigravityProvider(
         // image_gen 的 requestId 是上游专用格式 image_gen/<毫秒>/<uuid>/12（CLIProxyAPI 同款）
         val requestId = "image_gen/${nowMillis()}/${UUID.randomUUID()}/12"
         val body = OpenAiGemini.envelope(credential.projectId, model, geminiRequest, requestId)
-        hooks.onVerbose?.invoke("Antigravity 发送内容", "$chatBase/$API_VERSION:streamGenerateContent?alt=sse\n$body")
+        hooks.onVerbose("Antigravity 发送内容", "$chatBase/$API_VERSION:streamGenerateContent?alt=sse\n$body")
 
         val session = connectStream(credential, body)
         val conn = session.conn ?: return MediaCall.Failure(session.status, session.errorBody)

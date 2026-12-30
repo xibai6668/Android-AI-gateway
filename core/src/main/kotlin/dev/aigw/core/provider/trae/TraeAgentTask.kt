@@ -168,6 +168,9 @@ object TraeAgentTask {
 
     private const val IMAGE_PLACEHOLDER = "[历史图片]"
 
+    /** `available_tool_list` 的最小项数：低于 10 上游就 403，取 16 与社区实测一致。 */
+    private const val AVAILABLE_TOOL_SLOTS = 16
+
     /**
      * 模型名归一：去掉 `__xxx` 内部后缀，并**必须去掉 `-max` 后缀**
      * （否则上游回 4001 config item is empty，非 Max 通路显式 `mode_type: 0`）。
@@ -277,7 +280,7 @@ object TraeAgentTask {
         )
         body.add("history_id_list", JsonArray())
         body.add("missing_history", null)
-        body.add("available_tool_list", JsonArray())
+        body.add("available_tool_list", availableToolList(toolNames))
         body.add("mcp_tool_list", tools.list)
         body.add("mcp_tool_name", tools.names)
         body.add(
@@ -487,6 +490,29 @@ object TraeAgentTask {
         }
         return seen.values.toList()
     }
+
+    /**
+     * `available_tool_list`：Trae CN 自 2026-12-26 起要求它至少 10 项，空数组或过短会
+     * 直接回 403 `access_rejected [U002]`（实测 0~9 项被拒、10 项以上 200）。
+     *
+     * 真实工具名原样放入，不足 [AVAILABLE_TOOL_SLOTS] 项用唯一占位名补齐；占位名不会被
+     * 当作真实工具发下去（响应侧 [isPlaceholderToolName] 过滤）。
+     */
+    fun availableToolList(toolNames: List<String>): JsonArray {
+        val count = maxOf(toolNames.size, AVAILABLE_TOOL_SLOTS)
+        return JsonArray().apply {
+            for (i in 0 until count) {
+                add(toolNames.getOrNull(i) ?: placeholderToolName(i))
+            }
+        }
+    }
+
+    /** 占位槽工具名（仅满足准入门槛，不对应任何可调用工具）。 */
+    fun placeholderToolName(index: Int): String = "__trae_client_tool_slot_$index"
+
+    /** 是否是占位槽工具名：上游若把它当工具调回来，不能交给客户端。 */
+    fun isPlaceholderToolName(name: String): Boolean =
+        name.removePrefix("client_").startsWith("__trae_client_tool_slot_")
 
     private fun mcpTools(obj: JsonObject): DeclaredTools {
         val offered = offeredTools(obj)
